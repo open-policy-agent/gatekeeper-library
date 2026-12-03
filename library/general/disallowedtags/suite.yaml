@@ -35,3 +35,13 @@ tests:
     object: samples/container-image-must-not-have-latest-tag/example_some_disallowed_tags.yaml
     assertions:
     - violations: yes
+  - name: image-volume-allowed
+    object: samples/container-image-must-not-have-latest-tag/example_allowed_image_volume.yaml
+    assertions:
+    - violations: no
+  - name: image-volume-disallowed
+    object: samples/container-image-must-not-have-latest-tag/example_disallowed_image_volume.yaml
+    assertions:
+    - violations: 1
+    - message: volume <data>
+      violations: 1

@@ -4,9 +4,10 @@ metadata:
   name: k8sdisallowedrepos
   annotations:
     metadata.gatekeeper.sh/title: "Disallowed Repositories"
-    metadata.gatekeeper.sh/version: 1.0.0
+    metadata.gatekeeper.sh/version: 1.1.0
     description: >-
       Disallowed container repositories that begin with a string from the specified list.
+      Image volumes (`spec.volumes[].image.reference`) are checked by the same rules as container images.
 spec:
   crd:
     spec:
