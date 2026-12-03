@@ -4,10 +4,11 @@ metadata:
   name: k8sdisallowedtags
   annotations:
     metadata.gatekeeper.sh/title: "Disallow tags"
-    metadata.gatekeeper.sh/version: 1.0.2
+    metadata.gatekeeper.sh/version: 1.1.0
     description: >-
       Requires container images to have an image tag different from the ones in
       the specified list.
+      Image volumes (`spec.volumes[].image.reference`) are checked by the same rules as container images.
 
       https://kubernetes.io/docs/concepts/containers/images/#image-names
 spec:
@@ -22,7 +23,7 @@ spec:
           properties:
             exemptImages:
               description: >-
-                Any container that uses an image that matches an entry in this list will be excluded
+                Any container or image volume that uses an image that matches an entry in this list will be excluded
                 from enforcement. Prefix-matching can be signified with `*`. For example: `my-image-*`.
                 It is recommended that users use the fully-qualified Docker image name (e.g. start with a domain name)
                 in order to avoid unexpectedly exempting images from an untrusted repository.
