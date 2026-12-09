@@ -31,7 +31,7 @@ variables:
     variables.params.allowedProfiles.filter(profile, profile != "Localhost").map(profile, {"type": profile})
 - name: inputLocalHostProfiles
   expression: |
-    variables.params.allowedProfiles.exists(profile, profile == "Localhost") ? variables.params.allowedLocalhostFiles.map(file, {"type": "Localhost", "localHostProfile": string(file)}) : []
+    (variables.params.allowedProfiles.exists(profile, profile == "Localhost") && has(variables.params.allowedLocalhostFiles)) ? variables.params.allowedLocalhostFiles.map(file, {"type": "Localhost", "localHostProfile": string(file)}) : []
 - name: inputAllowedProfiles
   expression: |
     variables.inputNonLocalHostProfiles + variables.inputLocalHostProfiles

@@ -18,7 +18,7 @@ metadata:
   name: k8spspseccompv2
   annotations:
     metadata.gatekeeper.sh/title: "Seccomp V2"
-    metadata.gatekeeper.sh/version: 1.0.1
+    metadata.gatekeeper.sh/version: 1.0.2
     metadata.gatekeeper.sh/bundle: "pod-security-baseline, pod-security-restricted"
     description: >-
       Controls the seccomp profile used by containers. Corresponds to the
@@ -111,7 +111,7 @@ spec:
               variables.params.allowedProfiles.filter(profile, profile != "Localhost").map(profile, {"type": profile})
           - name: inputLocalHostProfiles
             expression: |
-              variables.params.allowedProfiles.exists(profile, profile == "Localhost") ? variables.params.allowedLocalhostFiles.map(file, {"type": "Localhost", "localHostProfile": string(file)}) : []
+              (variables.params.allowedProfiles.exists(profile, profile == "Localhost") && has(variables.params.allowedLocalhostFiles)) ? variables.params.allowedLocalhostFiles.map(file, {"type": "Localhost", "localHostProfile": string(file)}) : []
           - name: inputAllowedProfiles
             expression: |
               variables.inputNonLocalHostProfiles + variables.inputLocalHostProfiles
@@ -736,6 +736,64 @@ Usage
 
 ```shell
 kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/seccompv2/samples/psp-seccomp-restricted/disallowed_ephemeral.yaml
+```
+
+</details>
+
+
+</details><details>
+<summary>seccompv2-omitted-localhost-files</summary>
+
+<details>
+<summary>constraint</summary>
+
+```yaml
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPSeccompV2
+metadata:
+  name: psp-seccompv2-omitted-localhost
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+  parameters:
+    allowedProfiles:
+    - RuntimeDefault
+    - Localhost
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/seccompv2/samples/psp-seccomp-omitted-localhost/constraint.yaml
+```
+
+</details>
+
+<details>
+<summary>example-allowed-runtimedefault</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-seccomp-runtimedefault
+spec:
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: nginx
+      image: nginx
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/seccompv2/samples/psp-seccomp-omitted-localhost/example_allowed_runtimedefault.yaml
 ```
 
 </details>

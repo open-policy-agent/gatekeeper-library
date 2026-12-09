@@ -43,3 +43,11 @@ tests:
     assertions:
     - violations: 1
       message: "Seccomp profile 'localhost/profile.log' is not allowed for container 'nginx'. Found at: container securityContext."
+- name: seccomp-omitted-localhost-files
+  template: template.yaml
+  constraint: samples/psp-seccomp-omitted-localhost/constraint.yaml
+  cases:
+  - name: example-allowed-runtimedefault
+    object: samples/psp-seccomp-omitted-localhost/example_allowed_runtimedefault.yaml
+    assertions:
+    - violations: no

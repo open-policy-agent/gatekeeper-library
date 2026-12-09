@@ -4,7 +4,7 @@ metadata:
   name: k8spspseccomp
   annotations:
     metadata.gatekeeper.sh/title: "Seccomp"
-    metadata.gatekeeper.sh/version: 1.1.0
+    metadata.gatekeeper.sh/version: 1.1.1
     description: >-
       Controls the seccomp profile used by containers. Corresponds to the
       `seccomp.security.alpha.kubernetes.io/allowedProfileNames` annotation on
@@ -114,7 +114,7 @@ spec:
               variables.inputAllowedProfiles.exists(profile, profile == "Localhost")
           - name: derivedAllowedLocalhostFiles
             expression: |
-              variables.allowSecurityContextLocalhost ? variables.params.allowedLocalhostFiles.map(file, "localhost/" + file) : []
+              variables.allowSecurityContextLocalhost ? variables.allowedLocalhostFiles.map(file, "localhost/" + file) : []
           - name: localhostWildcardAllowed
             expression: |
               variables.inputAllowedProfiles.exists(profile, profile == "localhost/*") || variables.derivedAllowedLocalhostFiles.exists(profile, profile == "localhost/*")
@@ -271,10 +271,18 @@ spec:
                 allowed := input.parameters.allowedProfiles[_]
             }
 
+            # Seccomp non-Localhost (RuntimeDefault / Unconfined) to annotation translation
+            get_allowed_profiles[allowed] {
+                profile := input.parameters.allowedProfiles[_]
+                profile != "Localhost"
+                not contains(profile, "/")
+                allowed := canonicalize_seccomp_profile({"type": profile, "localhostProfile": ""}, "")[_]
+            }
+
             # Seccomp Localhost to annotation translation
             get_allowed_profiles[allowed] {
                 profile := input.parameters.allowedProfiles[_]
-                not contains(profile, "/")
+                profile == "Localhost"
                 file := object.get(input.parameters, "allowedLocalhostFiles", [])[_]
                 allowed := canonicalize_seccomp_profile({"type": profile, "localhostProfile": file}, "")[_]
             }
