@@ -51,3 +51,15 @@ tests:
         object: samples/psp-fsgroup/update.yaml
         assertions:
           - violations: no
+  - name: fsgroup-mustrunas
+    template: template.yaml
+    constraint: samples/psp-fsgroup-mustrunas/constraint.yaml
+    cases:
+      - name: example-disallowed-omitted-fsgroup
+        object: samples/psp-fsgroup-mustrunas/example_disallowed_omitted.yaml
+        assertions:
+          - violations: yes
+      - name: example-allowed-in-range
+        object: samples/psp-fsgroup-mustrunas/example_allowed.yaml
+        assertions:
+          - violations: no
