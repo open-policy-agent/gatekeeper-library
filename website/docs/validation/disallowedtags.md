@@ -6,7 +6,7 @@ title: Disallow tags
 # Disallow tags
 
 ## Description
-Requires container images to have an image tag different from the ones in the specified list.
+Requires container images to have an image tag different from the ones in the specified list. Image volumes (`spec.volumes[].image.reference`) are checked by the same rules as container images.
 https://kubernetes.io/docs/concepts/containers/images/#image-names
 
 ## Template
@@ -17,10 +17,11 @@ metadata:
   name: k8sdisallowedtags
   annotations:
     metadata.gatekeeper.sh/title: "Disallow tags"
-    metadata.gatekeeper.sh/version: 1.0.2
+    metadata.gatekeeper.sh/version: 1.1.0
     description: >-
       Requires container images to have an image tag different from the ones in
       the specified list.
+      Image volumes (`spec.volumes[].image.reference`) are checked by the same rules as container images.
 
       https://kubernetes.io/docs/concepts/containers/images/#image-names
 spec:
@@ -35,7 +36,7 @@ spec:
           properties:
             exemptImages:
               description: >-
-                Any container that uses an image that matches an entry in this list will be excluded
+                Any container or image volume that uses an image that matches an entry in this list will be excluded
                 from enforcement. Prefix-matching can be signified with `*`. For example: `my-image-*`.
                 It is recommended that users use the fully-qualified Docker image name (e.g. start with a domain name)
                 in order to avoid unexpectedly exempting images from an untrusted repository.
@@ -70,6 +71,22 @@ spec:
             msg := sprintf("container <%v> didn't specify an image tag <%v>", [container.name, container.image])
         }
 
+        violation[{"msg": msg}] {
+            volume := image_volumes[_]
+            not is_exempt(volume)
+            tags := [tag_with_prefix | tag := input.parameters.tags[_]; tag_with_prefix := concat(":", ["", tag])]
+            strings.any_suffix_match(volume.image, tags)
+            msg := sprintf("volume <%v> uses a disallowed tag <%v>; disallowed tags are %v", [volume.name, volume.image, input.parameters.tags])
+        }
+
+        violation[{"msg": msg}] {
+            volume := image_volumes[_]
+            not is_exempt(volume)
+            parts := split(volume.image, "/")
+            not contains(parts[count(parts) - 1], ":")
+            msg := sprintf("volume <%v> didn't specify an image tag <%v>", [volume.name, volume.image])
+        }
+
         input_containers[c] {
             c := input.review.object.spec.containers[_]
         }
@@ -78,6 +95,16 @@ spec:
         }
         input_containers[c] {
             c := input.review.object.spec.ephemeralContainers[_]
+        }
+
+        # Image volumes (spec.volumes[].image) pull their contents from a registry like a
+        # container image, so their reference is checked by the same rules. Volumes without
+        # an image source, or with an empty reference, are skipped.
+        image_volumes[v] {
+            volume := input.review.object.spec.volumes[_]
+            reference := volume.image.reference
+            reference != ""
+            v := {"name": volume.name, "image": reference}
         }
       libs:
         - |
@@ -357,6 +384,82 @@ Usage
 
 ```shell
 kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/general/disallowedtags/samples/container-image-must-not-have-latest-tag/example_some_disallowed_tags.yaml
+```
+
+</details>
+<details>
+<summary>image-volume-allowed</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: opa-allowed-image-volume
+spec:
+  containers:
+    - name: opa
+      image: openpolicyagent/opa:0.9.2
+      args:
+        - "run"
+        - "--server"
+        - "--addr=localhost:8080"
+      volumeMounts:
+        - name: cache
+          mountPath: /cache
+        - name: data
+          mountPath: /data
+  volumes:
+    - name: cache
+      emptyDir: {}
+    - name: data
+      image:
+        reference: quay.io/crio/artifact:v2
+        pullPolicy: IfNotPresent
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/general/disallowedtags/samples/container-image-must-not-have-latest-tag/example_allowed_image_volume.yaml
+```
+
+</details>
+<details>
+<summary>image-volume-disallowed</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: opa-disallowed-image-volume
+spec:
+  containers:
+    - name: opa
+      image: openpolicyagent/opa:0.9.2
+      args:
+        - "run"
+        - "--server"
+        - "--addr=localhost:8080"
+      volumeMounts:
+        - name: cache
+          mountPath: /cache
+        - name: data
+          mountPath: /data
+  volumes:
+    - name: cache
+      emptyDir: {}
+    - name: data
+      image:
+        reference: quay.io/crio/artifact:latest
+        pullPolicy: IfNotPresent
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/general/disallowedtags/samples/container-image-must-not-have-latest-tag/example_disallowed_image_volume.yaml
 ```
 
 </details>
