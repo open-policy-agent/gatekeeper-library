@@ -18,7 +18,7 @@ metadata:
   name: k8spsphostfilesystem
   annotations:
     metadata.gatekeeper.sh/title: "Host Filesystem"
-    metadata.gatekeeper.sh/version: 1.1.2
+    metadata.gatekeeper.sh/version: 1.1.3
     metadata.gatekeeper.sh/bundle: "pod-security-baseline, pod-security-restricted"
     description: >-
       Controls usage of the host filesystem. Corresponds to the
@@ -72,16 +72,21 @@ spec:
           - name: volumes
             expression: |
               !has(variables.anyObject.spec.volumes) ? [] : variables.anyObject.spec.volumes.filter(volume, has(volume.hostPath))
+          - name: podName
+            expression: |
+              has(variables.anyObject.metadata) && has(variables.anyObject.metadata.name) ? string(variables.anyObject.metadata.name) : "unspecified"
           - name: badHostPaths
             expression: |
               variables.volumes.filter(volume, 
                 (size(variables.allowedPaths) == 0) ||
                 !(variables.allowedPaths.exists(allowedPath, 
-                    volume.hostPath.path.startsWith(allowedPath.pathPrefix) && (
+                    has(allowedPath.pathPrefix) &&
+                    (allowedPath.pathPrefix == "/" || (volume.hostPath.path != "/" &&
+                      (volume.hostPath.path.find("(?s)[^/](.*[^/])?") + "/").startsWith(allowedPath.pathPrefix.find("(?s)[^/](.*[^/])?") + "/"))) && (
                     (!has(allowedPath.readOnly) || !(allowedPath.readOnly)) ||
                       (has(allowedPath.readOnly) && allowedPath.readOnly && !variables.allContainers.exists(c, 
-                      c.volumeMounts.exists(m, m.name == volume.name && (!has(m.readOnly) || !m.readOnly)))))))
-              ).map(volume, "{ hostPath: { path : " + volume.hostPath.path + " }, name: " + volume.name + "}").map(volume, "HostPath volume " + volume + " is not allowed, pod: " + object.metadata.name + ". Allowed path: " + variables.allowedPaths.map(path,  path.pathPrefix + ", readOnly: " + (path.readOnly ? "true" : "false") + "}").join(", "))
+                      has(c.volumeMounts) && c.volumeMounts.exists(m, m.name == volume.name && (!has(m.readOnly) || !m.readOnly)))))))
+              ).map(volume, "{ hostPath: { path : " + volume.hostPath.path + " }, name: " + volume.name + "}").map(volume, "HostPath volume " + volume + " is not allowed, pod: " + variables.podName + ". Allowed path: " + variables.allowedPaths.map(path,  (has(path.pathPrefix) ? path.pathPrefix : "") + ", readOnly: " + ((has(path.readOnly) && path.readOnly) ? "true" : "false") + "}").join(", "))
           validations:
           - expression: '(has(request.operation) && request.operation == "UPDATE") || size(variables.badHostPaths) == 0'
             messageExpression: 'variables.badHostPaths.join("\n")'
@@ -99,7 +104,13 @@ spec:
                 volume := input_hostpath_volumes[_]
                 allowedPaths := get_allowed_paths(input)
                 input_hostpath_violation(allowedPaths, volume)
-                msg := sprintf("HostPath volume %v is not allowed, pod: %v. Allowed path: %v", [volume, input.review.object.metadata.name, allowedPaths])
+                msg := sprintf("HostPath volume %v is not allowed, pod: %v. Allowed path: %v", [volume, pod_name, allowedPaths])
+            }
+
+            # A Pod created with generateName may have no name yet. An undefined name must not suppress the violation.
+            pod_name = name {
+                metadata := object.get(input.review.object, "metadata", {})
+                name := object.get(metadata, "name", "unspecified")
             }
 
             input_hostpath_violation(allowedPaths, _) {
@@ -401,6 +412,599 @@ Usage
 
 ```shell
 kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/no-host-paths/example_allowed_no_volumes.yaml
+```
+
+</details>
+
+
+</details><details>
+<summary>path-segment-match</summary>
+
+<details>
+<summary>constraint</summary>
+
+```yaml
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPHostFilesystem
+metadata:
+  name: psp-host-filesystem-var-log
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+  parameters:
+    allowedHostPaths:
+    - pathPrefix: "/var/log"
+      readOnly: false
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/path-segment-match/constraint.yaml
+```
+
+</details>
+
+<details>
+<summary>subdirectory-allowed</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-filesystem-subdirectory
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+      volumeMounts:
+        - mountPath: /cache
+          name: cache-volume
+          readOnly: false
+  volumes:
+    - name: cache-volume
+      hostPath:
+        path: /var/log/app
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/path-segment-match/example_allowed_subdirectory.yaml
+```
+
+</details>
+<details>
+<summary>exact-path-allowed</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-filesystem-exact
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+      volumeMounts:
+        - mountPath: /cache
+          name: cache-volume
+          readOnly: false
+  volumes:
+    - name: cache-volume
+      hostPath:
+        path: /var/log
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/path-segment-match/example_allowed_exact.yaml
+```
+
+</details>
+<details>
+<summary>sibling-directory-disallowed</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-filesystem-sibling
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+      volumeMounts:
+        - mountPath: /cache
+          name: cache-volume
+          readOnly: false
+  volumes:
+    - name: cache-volume
+      hostPath:
+        path: /var/log-secret
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/path-segment-match/example_disallowed_sibling.yaml
+```
+
+</details>
+<details>
+<summary>generate-name-only-disallowed</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  generateName: host-filesystem-sibling-
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+      volumeMounts:
+        - mountPath: /cache
+          name: cache-volume
+          readOnly: false
+  volumes:
+    - name: cache-volume
+      hostPath:
+        path: /var/log-secret
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/path-segment-match/example_disallowed_generate_name.yaml
+```
+
+</details>
+
+
+</details><details>
+<summary>trailing-slash-prefix</summary>
+
+<details>
+<summary>constraint</summary>
+
+```yaml
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPHostFilesystem
+metadata:
+  name: psp-host-filesystem-trailing-slash
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+  parameters:
+    allowedHostPaths:
+    - pathPrefix: "/var/log/"
+      readOnly: false
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/trailing-slash-prefix/constraint.yaml
+```
+
+</details>
+
+<details>
+<summary>exact-path-allowed</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-filesystem-exact
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+      volumeMounts:
+        - mountPath: /cache
+          name: cache-volume
+          readOnly: false
+  volumes:
+    - name: cache-volume
+      hostPath:
+        path: /var/log
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/path-segment-match/example_allowed_exact.yaml
+```
+
+</details>
+<details>
+<summary>subdirectory-allowed</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-filesystem-subdirectory
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+      volumeMounts:
+        - mountPath: /cache
+          name: cache-volume
+          readOnly: false
+  volumes:
+    - name: cache-volume
+      hostPath:
+        path: /var/log/app
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/path-segment-match/example_allowed_subdirectory.yaml
+```
+
+</details>
+<details>
+<summary>sibling-directory-disallowed</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-filesystem-sibling
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+      volumeMounts:
+        - mountPath: /cache
+          name: cache-volume
+          readOnly: false
+  volumes:
+    - name: cache-volume
+      hostPath:
+        path: /var/log-secret
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/path-segment-match/example_disallowed_sibling.yaml
+```
+
+</details>
+
+
+</details><details>
+<summary>empty-path-prefix</summary>
+
+<details>
+<summary>constraint</summary>
+
+```yaml
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPHostFilesystem
+metadata:
+  name: psp-host-filesystem-empty-prefix
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+  parameters:
+    allowedHostPaths:
+    - pathPrefix: ""
+      readOnly: true
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/empty-path-prefix/constraint.yaml
+```
+
+</details>
+
+<details>
+<summary>empty-prefix-does-not-match-etc</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-filesystem-etc
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+      volumeMounts:
+        - mountPath: /cache
+          name: cache-volume
+          readOnly: true
+  volumes:
+    - name: cache-volume
+      hostPath:
+        path: /etc
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/empty-path-prefix/example_disallowed_etc.yaml
+```
+
+</details>
+
+
+</details><details>
+<summary>root-path-prefix</summary>
+
+<details>
+<summary>constraint</summary>
+
+```yaml
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPHostFilesystem
+metadata:
+  name: psp-host-filesystem-root
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+  parameters:
+    allowedHostPaths:
+    - pathPrefix: "/"
+      readOnly: false
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/root-path-prefix/constraint.yaml
+```
+
+</details>
+
+<details>
+<summary>root-prefix-allows-any-path</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-filesystem-etc
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+      volumeMounts:
+        - mountPath: /cache
+          name: cache-volume
+          readOnly: false
+  volumes:
+    - name: cache-volume
+      hostPath:
+        path: /etc
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/readonly-unset/example_disallowed_etc.yaml
+```
+
+</details>
+
+
+</details><details>
+<summary>readonly-unset</summary>
+
+<details>
+<summary>constraint</summary>
+
+```yaml
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPHostFilesystem
+metadata:
+  name: psp-host-filesystem-readonly-unset
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+  parameters:
+    allowedHostPaths:
+    - pathPrefix: "/var/log"
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/readonly-unset/constraint.yaml
+```
+
+</details>
+
+<details>
+<summary>disallowed-path-without-readonly-param</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-filesystem-etc
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+      volumeMounts:
+        - mountPath: /cache
+          name: cache-volume
+          readOnly: false
+  volumes:
+    - name: cache-volume
+      hostPath:
+        path: /etc
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/readonly-unset/example_disallowed_etc.yaml
+```
+
+</details>
+<details>
+<summary>allowed-path-without-readonly-param</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-filesystem-subdirectory
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+      volumeMounts:
+        - mountPath: /cache
+          name: cache-volume
+          readOnly: false
+  volumes:
+    - name: cache-volume
+      hostPath:
+        path: /var/log/app
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/path-segment-match/example_allowed_subdirectory.yaml
+```
+
+</details>
+
+
+</details><details>
+<summary>readonly-no-volumemounts</summary>
+
+<details>
+<summary>constraint</summary>
+
+```yaml
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPHostFilesystem
+metadata:
+  name: psp-host-filesystem-readonly-sidecar
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+  parameters:
+    allowedHostPaths:
+    - pathPrefix: "/var/log"
+      readOnly: true
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/readonly-no-volumemounts/constraint.yaml
+```
+
+</details>
+
+<details>
+<summary>container-without-volumemounts-allowed</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-filesystem-sidecar
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: nginx
+      image: nginx
+      volumeMounts:
+        - mountPath: /cache
+          name: cache-volume
+          readOnly: true
+    - name: sidecar
+      image: busybox
+  volumes:
+    - name: cache-volume
+      hostPath:
+        path: /var/log/app
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/readonly-no-volumemounts/example_allowed_sidecar.yaml
+```
+
+</details>
+<details>
+<summary>sibling-directory-disallowed</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-filesystem-sidecar-sibling
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: nginx
+      image: nginx
+      volumeMounts:
+        - mountPath: /cache
+          name: cache-volume
+          readOnly: true
+    - name: sidecar
+      image: busybox
+  volumes:
+    - name: cache-volume
+      hostPath:
+        path: /var/log-secret
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/readonly-no-volumemounts/example_disallowed_sidecar_sibling.yaml
 ```
 
 </details>
