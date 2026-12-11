@@ -10,7 +10,8 @@ violation[{"msg": msg}] {
 }
 
 input_replica_limit(spec) {
-    provided := spec.replicas
+    # Scale subresource requests omit spec.replicas when scaling to 0
+    provided := object.get(spec, "replicas", 0)
     count(input.parameters.ranges) > 0
     range := input.parameters.ranges[_]
     value_within_range(range, provided)

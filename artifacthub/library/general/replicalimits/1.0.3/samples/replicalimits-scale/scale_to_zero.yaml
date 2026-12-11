@@ -1,0 +1,22 @@
+kind: AdmissionReview
+apiVersion: admission.k8s.io/v1beta1
+request:
+  operation: "UPDATE"
+  kind:
+    group: autoscaling
+    version: v1
+    kind: Scale
+  resource:
+    group: apps
+    version: v1
+    resource: deployments
+  subResource: scale
+  name: nginx
+  namespace: default
+  object:
+    apiVersion: autoscaling/v1
+    kind: Scale
+    metadata:
+      name: nginx
+      namespace: default
+    spec: {}

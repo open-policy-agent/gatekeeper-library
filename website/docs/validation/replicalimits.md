@@ -16,7 +16,7 @@ metadata:
   name: k8sreplicalimits
   annotations:
     metadata.gatekeeper.sh/title: "Replica Limits"
-    metadata.gatekeeper.sh/version: 1.0.2
+    metadata.gatekeeper.sh/version: 1.0.3
     description: >-
       Requires that objects with the field `spec.replicas` (Deployments,
       ReplicaSets, etc.) specify a number of replicas within defined ranges.
@@ -58,7 +58,8 @@ spec:
         }
 
         input_replica_limit(spec) {
-            provided := spec.replicas
+            # Scale subresource requests omit spec.replicas when scaling to 0
+            provided := object.get(spec, "replicas", 0)
             count(input.parameters.ranges) > 0
             range := input.parameters.ranges[_]
             value_within_range(range, provided)
@@ -173,6 +174,43 @@ kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-
 ```
 
 </details>
+
+
+</details><details>
+<summary>replica-limit-scale</summary>
+
+<details>
+<summary>constraint</summary>
+
+```yaml
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sReplicaLimits
+metadata:
+  name: replica-limits-scale
+spec:
+  match:
+    kinds:
+      - apiGroups: ["apps"]
+        kinds: ["Deployment"]
+      - apiGroups: ["autoscaling"]
+        kinds: ["Scale"]
+  parameters:
+    ranges:
+    - min_replicas: 0
+      max_replicas: 0
+    - min_replicas: 3
+      max_replicas: 50
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/general/replicalimits/samples/replicalimits-scale/constraint.yaml
+```
+
+</details>
+
 
 
 </details>
