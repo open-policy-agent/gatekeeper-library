@@ -51,6 +51,11 @@ tests:
       object: samples/path-segment-match/example_disallowed_sibling.yaml
       assertions:
         - violations: yes
+    - name: generate-name-only-disallowed
+      object: samples/path-segment-match/example_disallowed_generate_name.yaml
+      assertions:
+        - violations: 1
+          message: "pod: unspecified"
   - name: trailing-slash-prefix
     template: template.yaml
     constraint: samples/trailing-slash-prefix/constraint.yaml

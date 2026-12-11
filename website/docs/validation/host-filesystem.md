@@ -72,6 +72,9 @@ spec:
           - name: volumes
             expression: |
               !has(variables.anyObject.spec.volumes) ? [] : variables.anyObject.spec.volumes.filter(volume, has(volume.hostPath))
+          - name: podName
+            expression: |
+              has(variables.anyObject.metadata) && has(variables.anyObject.metadata.name) ? string(variables.anyObject.metadata.name) : "unspecified"
           - name: badHostPaths
             expression: |
               variables.volumes.filter(volume, 
@@ -83,7 +86,7 @@ spec:
                     (!has(allowedPath.readOnly) || !(allowedPath.readOnly)) ||
                       (has(allowedPath.readOnly) && allowedPath.readOnly && !variables.allContainers.exists(c, 
                       has(c.volumeMounts) && c.volumeMounts.exists(m, m.name == volume.name && (!has(m.readOnly) || !m.readOnly)))))))
-              ).map(volume, "{ hostPath: { path : " + volume.hostPath.path + " }, name: " + volume.name + "}").map(volume, "HostPath volume " + volume + " is not allowed, pod: " + object.metadata.name + ". Allowed path: " + variables.allowedPaths.map(path,  (has(path.pathPrefix) ? path.pathPrefix : "") + ", readOnly: " + ((has(path.readOnly) && path.readOnly) ? "true" : "false") + "}").join(", "))
+              ).map(volume, "{ hostPath: { path : " + volume.hostPath.path + " }, name: " + volume.name + "}").map(volume, "HostPath volume " + volume + " is not allowed, pod: " + variables.podName + ". Allowed path: " + variables.allowedPaths.map(path,  (has(path.pathPrefix) ? path.pathPrefix : "") + ", readOnly: " + ((has(path.readOnly) && path.readOnly) ? "true" : "false") + "}").join(", "))
           validations:
           - expression: '(has(request.operation) && request.operation == "UPDATE") || size(variables.badHostPaths) == 0'
             messageExpression: 'variables.badHostPaths.join("\n")'
@@ -101,7 +104,13 @@ spec:
                 volume := input_hostpath_volumes[_]
                 allowedPaths := get_allowed_paths(input)
                 input_hostpath_violation(allowedPaths, volume)
-                msg := sprintf("HostPath volume %v is not allowed, pod: %v. Allowed path: %v", [volume, input.review.object.metadata.name, allowedPaths])
+                msg := sprintf("HostPath volume %v is not allowed, pod: %v. Allowed path: %v", [volume, pod_name, allowedPaths])
+            }
+
+            # A Pod created with generateName may have no name yet. An undefined name must not suppress the violation.
+            pod_name = name {
+                metadata := object.get(input.review.object, "metadata", {})
+                name := object.get(metadata, "name", "unspecified")
             }
 
             input_hostpath_violation(allowedPaths, _) {
@@ -526,6 +535,36 @@ Usage
 
 ```shell
 kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/path-segment-match/example_disallowed_sibling.yaml
+```
+
+</details>
+<details>
+<summary>generate-name-only-disallowed</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  generateName: host-filesystem-sibling-
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+      volumeMounts:
+        - mountPath: /cache
+          name: cache-volume
+          readOnly: false
+  volumes:
+    - name: cache-volume
+      hostPath:
+        path: /var/log-secret
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/host-filesystem/samples/path-segment-match/example_disallowed_generate_name.yaml
 ```
 
 </details>

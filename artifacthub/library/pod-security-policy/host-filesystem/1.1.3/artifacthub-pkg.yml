@@ -1,9 +1,9 @@
 version: 1.1.3
 name: k8spsphostfilesystem
 displayName: Host Filesystem
-createdAt: "2026-12-09T11:33:08Z"
+createdAt: "2026-12-11T09:11:02Z"
 description: Controls usage of the host filesystem. Corresponds to the `allowedHostPaths` field in a PodSecurityPolicy. For more information, see https://kubernetes.io/docs/concepts/policy/pod-security-policy/#volumes-and-file-systems
-digest: 22c76e71a96eb683e8d09a00dd3734a69fc2a5a7babe1239c33b7446c14993cd
+digest: 50093550bf08dad9cae7f23f48ecf8d322947c344e7868549cb42b6bdc341ce4
 license: Apache-2.0
 homeURL: https://open-policy-agent.github.io/gatekeeper-library/website/host-filesystem
 keywords:
