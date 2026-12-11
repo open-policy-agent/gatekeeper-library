@@ -4,7 +4,7 @@ metadata:
   name: k8spspseccomp
   annotations:
     metadata.gatekeeper.sh/title: "Seccomp"
-    metadata.gatekeeper.sh/version: 1.1.0
+    metadata.gatekeeper.sh/version: 1.1.1
     description: >-
       Controls the seccomp profile used by containers. Corresponds to the
       `seccomp.security.alpha.kubernetes.io/allowedProfileNames` annotation on
@@ -44,7 +44,7 @@ spec:
                 `localhost/some-profile.json`. The item `localhost/*` will allow any localhost based profile.
 
                 Can also use the securityContext naming scheme: `RuntimeDefault`, `Unconfined`
-                and/or `Localhost`. For securityContext `Localhost`, use the parameter `allowedLocalhostProfiles`
+                and/or `Localhost`. For securityContext `Localhost`, use the parameter `allowedLocalhostFiles`
                 to list the allowed profile JSON files.
 
                 The policy code will translate between the two schemes so it is not necessary to use both.
