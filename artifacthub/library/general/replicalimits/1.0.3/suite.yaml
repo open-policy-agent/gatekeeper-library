@@ -1,0 +1,37 @@
+kind: Suite
+apiVersion: test.gatekeeper.sh/v1alpha1
+metadata:
+  name: replicalimits
+tests:
+- name: replica-limit
+  template: template.yaml
+  constraint: samples/replicalimits/constraint.yaml
+  cases:
+  - name: example-allowed
+    object: samples/replicalimits/example_allowed.yaml
+    assertions:
+    - violations: no
+  - name: example-disallowed
+    object: samples/replicalimits/example_disallowed.yaml
+    assertions:
+    - violations: yes
+- name: replica-limit-scale
+  template: template.yaml
+  constraint: samples/replicalimits-scale/constraint.yaml
+  cases:
+  - name: scale-to-zero
+    object: samples/replicalimits-scale/scale_to_zero.yaml
+    assertions:
+    - violations: no
+  - name: scale-within-range
+    object: samples/replicalimits-scale/scale_within_range.yaml
+    assertions:
+    - violations: no
+  - name: scale-between-ranges
+    object: samples/replicalimits-scale/scale_between_ranges.yaml
+    assertions:
+    - violations: yes
+  - name: scale-above-ranges
+    object: samples/replicalimits-scale/scale_above_ranges.yaml
+    assertions:
+    - violations: yes
