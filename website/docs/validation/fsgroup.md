@@ -16,7 +16,7 @@ metadata:
   name: k8spspfsgroup
   annotations:
     metadata.gatekeeper.sh/title: "FS Group"
-    metadata.gatekeeper.sh/version: 1.1.0
+    metadata.gatekeeper.sh/version: 1.1.1
     description: >-
       Controls allocating an FSGroup that owns the Pod's volumes. Corresponds
       to the `fsGroup` field in a PodSecurityPolicy. For more information, see
@@ -62,20 +62,23 @@ spec:
           variables:
           - name: isUpdate
             expression: has(request.operation) && request.operation == "UPDATE"
-          - name: fsGroup
-            expression: '!has(variables.anyObject.spec.securityContext) ? "" : !has(variables.anyObject.spec.securityContext.fsGroup) ? "" : variables.anyObject.spec.securityContext.fsGroup'
+          - name: hasFsGroup
+            expression: has(variables.anyObject.spec.securityContext) && has(variables.anyObject.spec.securityContext.fsGroup)
+          - name: podName
+            expression: |
+              has(variables.anyObject.metadata) && has(variables.anyObject.metadata.name) ? string(variables.anyObject.metadata.name) : "unspecified"
           - name: ruleString
             expression: |
               !has(variables.params.rule) ? "unspecified" : string(variables.params.rule)
           - name: rangesString
             expression: |
-              !has(variables.params.ranges) ? "unspecified" : size(variables.params.ranges) == 0 ? "empty" : variables.params.ranges.map(r, string(r)).join(", ")
+              !has(variables.params.ranges) ? "unspecified" : size(variables.params.ranges) == 0 ? "empty" : variables.params.ranges.map(r, "{min: " + (has(r.min) ? string(r.min) : "unspecified") + ", max: " + (has(r.max) ? string(r.max) : "unspecified") + "}").join(", ")
           - name: input_fsGroup_allowed
             expression: |
-              !has(variables.params.rule) ? true : variables.params.rule == "RunAsAny" ? true : variables.params.rule == "MayRunAs" && variables.fsGroup == "" ? true : (variables.params.rule == "MayRunAs" || variables.params.rule == "MustRunAs") && has(variables.params.ranges) && size(variables.params.ranges) > 0 ? variables.params.ranges.exists(range, range.min <= variables.fsGroup && range.max >= variables.fsGroup) : false
+              !has(variables.params.rule) ? true : variables.params.rule == "RunAsAny" ? true : variables.params.rule == "MayRunAs" && !variables.hasFsGroup ? true : (variables.params.rule == "MayRunAs" || variables.params.rule == "MustRunAs") && variables.hasFsGroup && has(variables.params.ranges) ? variables.params.ranges.exists(range, has(range.min) && has(range.max) && range.min <= variables.anyObject.spec.securityContext.fsGroup && range.max >= variables.anyObject.spec.securityContext.fsGroup) : false
           validations:
           - expression: 'variables.isUpdate || variables.input_fsGroup_allowed'
-            messageExpression: '"The provided pod spec fsGroup is not allowed, pod: " + variables.anyObject.metadata.name + ". Allowed fsGroup rule: " + variables.ruleString + ", allowed fsGroup ranges: " + variables.rangesString'
+            messageExpression: '"The provided pod spec fsGroup is not allowed, pod: " + variables.podName + ". Allowed fsGroup rule: " + variables.ruleString + ", allowed fsGroup ranges: " + variables.rangesString'
       - engine: Rego
         source:
           rego: |
@@ -89,7 +92,13 @@ spec:
                 has_field(input.parameters, "rule")
                 spec := input.review.object.spec
                 not input_fsGroup_allowed(spec)
-                msg := sprintf("The provided pod spec fsGroup is not allowed, pod: %v. Allowed fsGroup: %v", [input.review.object.metadata.name, input.parameters])
+                msg := sprintf("The provided pod spec fsGroup is not allowed, pod: %v. Allowed fsGroup: %v", [pod_name, input.parameters])
+            }
+
+            # A Pod created with generateName may have no name yet. An undefined name must not suppress the violation.
+            pod_name = name {
+                metadata := object.get(input.review.object, "metadata", {})
+                name := object.get(metadata, "name", "unspecified")
             }
 
             input_fsGroup_allowed(_) {
@@ -209,6 +218,30 @@ kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-
 
 </details>
 <details>
+<summary>example-disallowed-negative</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: fsgroup-negative
+spec:
+  securityContext:
+    fsGroup: -1 # an explicit value is not the same as an omitted fsGroup
+  containers:
+    - name: nginx
+      image: nginx
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/fsgroup/samples/psp-fsgroup/example_disallowed_negative.yaml
+```
+
+</details>
+<details>
 <summary>example-allowed</summary>
 
 ```yaml
@@ -236,6 +269,28 @@ Usage
 
 ```shell
 kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/fsgroup/samples/psp-fsgroup/example_allowed.yaml
+```
+
+</details>
+<details>
+<summary>example-allowed-omitted-fsgroup</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-fsgroup-omitted
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/fsgroup/samples/psp-fsgroup-mustrunas/example_disallowed_omitted.yaml
 ```
 
 </details>
@@ -397,6 +452,260 @@ kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-
 ```
 
 </details>
+<details>
+<summary>example-disallowed-500</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: fsgroup-allowed
+spec:
+  securityContext:
+    fsGroup: 500 # directory will have group ID 500
+  volumes:
+    - name: fsgroup-demo-vol
+      emptyDir: {}
+  containers:
+    - name: fsgroup-demo
+      image: busybox
+      command: ["sh", "-c", "sleep 1h"]
+      volumeMounts:
+        - name: fsgroup-demo-vol
+          mountPath: /data/demo
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/fsgroup/samples/psp-fsgroup/example_allowed.yaml
+```
+
+</details>
+
+
+</details><details>
+<summary>fsgroup-mustrunas</summary>
+
+<details>
+<summary>constraint</summary>
+
+```yaml
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPFSGroup
+metadata:
+  name: psp-fsgroup-mustrunas
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+  parameters:
+    rule: "MustRunAs"
+    ranges:
+    - min: 1
+      max: 1000
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/fsgroup/samples/psp-fsgroup-mustrunas/constraint.yaml
+```
+
+</details>
+
+<details>
+<summary>example-disallowed-omitted-fsgroup</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-fsgroup-omitted
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/fsgroup/samples/psp-fsgroup-mustrunas/example_disallowed_omitted.yaml
+```
+
+</details>
+<details>
+<summary>example-disallowed-omitted-fsgroup-generate-name</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  generateName: nginx-fsgroup-omitted-
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/fsgroup/samples/psp-fsgroup-mustrunas/example_disallowed_generate_name.yaml
+```
+
+</details>
+<details>
+<summary>example-disallowed-negative</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: fsgroup-negative
+spec:
+  securityContext:
+    fsGroup: -1 # an explicit value is not the same as an omitted fsGroup
+  containers:
+    - name: nginx
+      image: nginx
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/fsgroup/samples/psp-fsgroup/example_disallowed_negative.yaml
+```
+
+</details>
+<details>
+<summary>example-allowed-in-range</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-fsgroup-mustrunas-allowed
+spec:
+  securityContext:
+    fsGroup: 500
+  containers:
+    - name: nginx
+      image: nginx
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/fsgroup/samples/psp-fsgroup-mustrunas/example_allowed.yaml
+```
+
+</details>
+
+
+</details><details>
+<summary>fsgroup-range-without-min</summary>
+
+<details>
+<summary>constraint</summary>
+
+```yaml
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPFSGroup
+metadata:
+  name: psp-fsgroup-no-min
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+  parameters:
+    rule: "MustRunAs"
+    ranges:
+    - max: 1000 # min is missing, so this range matches nothing
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/fsgroup/samples/psp-fsgroup-no-min/constraint.yaml
+```
+
+</details>
+
+<details>
+<summary>example-disallowed-500</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: fsgroup-allowed
+spec:
+  securityContext:
+    fsGroup: 500 # directory will have group ID 500
+  volumes:
+    - name: fsgroup-demo-vol
+      emptyDir: {}
+  containers:
+    - name: fsgroup-demo
+      image: busybox
+      command: ["sh", "-c", "sleep 1h"]
+      volumeMounts:
+        - name: fsgroup-demo-vol
+          mountPath: /data/demo
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/fsgroup/samples/psp-fsgroup/example_allowed.yaml
+```
+
+</details>
+
+
+</details><details>
+<summary>fsgroup-range-without-max</summary>
+
+<details>
+<summary>constraint</summary>
+
+```yaml
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPFSGroup
+metadata:
+  name: psp-fsgroup-no-max
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+  parameters:
+    rule: "MustRunAs"
+    ranges:
+    - min: 1 # max is missing, so this range matches nothing
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/fsgroup/samples/psp-fsgroup-no-max/constraint.yaml
+```
+
+</details>
+
 <details>
 <summary>example-disallowed-500</summary>
 

@@ -25,6 +25,12 @@ test_input_no_fsgroup_MustRunAs_not_allowed {
     results := violation with input as inp
     count(results) > 0
 }
+test_input_no_fsgroup_no_name_MustRunAs_not_allowed {
+    review := {"object": {"metadata": {"generateName": "nginx-"}, "spec": {"containers": []}}}
+    results := violation with input as {"review": review, "parameters": input_parameters_in_list_mustrunas}
+    count(results) == 1
+    contains(results[_].msg, "pod: unspecified.")
+}
 test_input_securitycontext_no_fsgroup_MustRunAs_not_allowed {
     inp := { "review": input_review_with_securitycontext_no_fsgroup, "parameters": input_parameters_in_list_mustrunas}
     results := violation with input as inp
