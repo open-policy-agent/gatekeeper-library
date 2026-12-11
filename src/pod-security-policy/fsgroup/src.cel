@@ -5,7 +5,7 @@ variables:
   expression: has(variables.anyObject.spec.securityContext) && has(variables.anyObject.spec.securityContext.fsGroup)
 - name: podName
   expression: |
-    has(variables.anyObject.metadata.name) ? string(variables.anyObject.metadata.name) : "unspecified"
+    has(variables.anyObject.metadata) && has(variables.anyObject.metadata.name) ? string(variables.anyObject.metadata.name) : "unspecified"
 - name: ruleString
   expression: |
     !has(variables.params.rule) ? "unspecified" : string(variables.params.rule)

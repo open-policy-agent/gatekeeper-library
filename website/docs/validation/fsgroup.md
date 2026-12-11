@@ -66,7 +66,7 @@ spec:
             expression: has(variables.anyObject.spec.securityContext) && has(variables.anyObject.spec.securityContext.fsGroup)
           - name: podName
             expression: |
-              has(variables.anyObject.metadata.name) ? string(variables.anyObject.metadata.name) : "unspecified"
+              has(variables.anyObject.metadata) && has(variables.anyObject.metadata.name) ? string(variables.anyObject.metadata.name) : "unspecified"
           - name: ruleString
             expression: |
               !has(variables.params.rule) ? "unspecified" : string(variables.params.rule)
@@ -92,7 +92,13 @@ spec:
                 has_field(input.parameters, "rule")
                 spec := input.review.object.spec
                 not input_fsGroup_allowed(spec)
-                msg := sprintf("The provided pod spec fsGroup is not allowed, pod: %v. Allowed fsGroup: %v", [input.review.object.metadata.name, input.parameters])
+                msg := sprintf("The provided pod spec fsGroup is not allowed, pod: %v. Allowed fsGroup: %v", [pod_name, input.parameters])
+            }
+
+            # A Pod created with generateName may have no name yet. An undefined name must not suppress the violation.
+            pod_name = name {
+                metadata := object.get(input.review.object, "metadata", {})
+                name := object.get(metadata, "name", "unspecified")
             }
 
             input_fsGroup_allowed(_) {
@@ -263,6 +269,28 @@ Usage
 
 ```shell
 kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/fsgroup/samples/psp-fsgroup/example_allowed.yaml
+```
+
+</details>
+<details>
+<summary>example-allowed-omitted-fsgroup</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-fsgroup-omitted
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/fsgroup/samples/psp-fsgroup-mustrunas/example_disallowed_omitted.yaml
 ```
 
 </details>
@@ -508,6 +536,28 @@ Usage
 
 ```shell
 kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/fsgroup/samples/psp-fsgroup-mustrunas/example_disallowed_omitted.yaml
+```
+
+</details>
+<details>
+<summary>example-disallowed-omitted-fsgroup-generate-name</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  generateName: nginx-fsgroup-omitted-
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/fsgroup/samples/psp-fsgroup-mustrunas/example_disallowed_generate_name.yaml
 ```
 
 </details>

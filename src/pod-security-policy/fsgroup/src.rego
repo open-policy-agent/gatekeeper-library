@@ -8,7 +8,13 @@ violation[{"msg": msg, "details": {}}] {
     has_field(input.parameters, "rule")
     spec := input.review.object.spec
     not input_fsGroup_allowed(spec)
-    msg := sprintf("The provided pod spec fsGroup is not allowed, pod: %v. Allowed fsGroup: %v", [input.review.object.metadata.name, input.parameters])
+    msg := sprintf("The provided pod spec fsGroup is not allowed, pod: %v. Allowed fsGroup: %v", [pod_name, input.parameters])
+}
+
+# A Pod created with generateName may have no name yet. An undefined name must not suppress the violation.
+pod_name = name {
+    metadata := object.get(input.review.object, "metadata", {})
+    name := object.get(metadata, "name", "unspecified")
 }
 
 input_fsGroup_allowed(_) {
