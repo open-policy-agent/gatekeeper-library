@@ -248,7 +248,7 @@ spec:
             get_allowed_profiles[allowed] {
                 profile := input.parameters.allowedProfiles[_]
                 profile == "Localhost"
-                file := object.get(input.parameters, "allowedLocalhostFiles", [""])[_]
+                file := object.get(input.parameters, "allowedLocalhostFiles", [])[_]
                 allowed := {"type": "Localhost", "localHostProfile": file}
             }
 
@@ -794,6 +794,57 @@ Usage
 
 ```shell
 kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/seccompv2/samples/psp-seccomp-omitted-localhost/example_allowed_runtimedefault.yaml
+```
+
+</details>
+<details>
+<summary>example-disallowed-named-localhost-profile</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-seccomp-localhost
+spec:
+  securityContext:
+    seccompProfile:
+      type: Localhost
+      localhostProfile: profile.json
+  containers:
+    - name: nginx
+      image: nginx
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/seccompv2/samples/psp-seccomp-omitted-localhost/example_disallowed_localhost.yaml
+```
+
+</details>
+<details>
+<summary>example-disallowed-localhost-profile-without-file</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-seccomp-localhost-no-file
+spec:
+  securityContext:
+    seccompProfile:
+      type: Localhost
+  containers:
+    - name: nginx
+      image: nginx
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/seccompv2/samples/psp-seccomp-omitted-localhost/example_disallowed_localhost_no_file.yaml
 ```
 
 </details>

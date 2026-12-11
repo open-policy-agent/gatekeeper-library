@@ -56,7 +56,7 @@ spec:
                 `localhost/some-profile.json`. The item `localhost/*` will allow any localhost based profile.
 
                 Can also use the securityContext naming scheme: `RuntimeDefault`, `Unconfined`
-                and/or `Localhost`. For securityContext `Localhost`, use the parameter `allowedLocalhostProfiles`
+                and/or `Localhost`. For securityContext `Localhost`, use the parameter `allowedLocalhostFiles`
                 to list the allowed profile JSON files.
 
                 The policy code will translate between the two schemes so it is not necessary to use both.
@@ -724,6 +724,32 @@ Usage
 
 ```shell
 kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/seccomp/samples/psp-seccomp-omitted-localhost/example_allowed_runtimedefault.yaml
+```
+
+</details>
+<details>
+<summary>example-disallowed-named-localhost-profile</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-seccomp-localhost
+spec:
+  securityContext:
+    seccompProfile:
+      type: Localhost
+      localhostProfile: profile.json
+  containers:
+    - name: nginx
+      image: nginx
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/seccomp/samples/psp-seccomp-omitted-localhost/example_disallowed_localhost.yaml
 ```
 
 </details>
