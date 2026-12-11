@@ -3,9 +3,9 @@ name: k8spspfsgroup
 displayName: FS Group
 createdAt: "2026-12-09T12:01:52Z"
 description: Controls allocating an FSGroup that owns the Pod's volumes. Corresponds to the `fsGroup` field in a PodSecurityPolicy. For more information, see https://kubernetes.io/docs/concepts/policy/pod-security-policy/#volumes-and-file-systems
-digest: ece4dd6f183f9e41af8cdc788bc138dfe485d90067b7510ea01bbecc5bf2432c
+digest: 730dec5a7ceac25eec891c6d37a1c40fbddeb7ed5edfe978854505679041cd60
 license: Apache-2.0
-homeURL: https://open-policy-agent.github.io/gatekeeper-library/website/fsgroup
+homeURL: https://open-policy-agent.github.io/gatekeeper-library/website/validation/fsgroup
 keywords:
     - gatekeeper
     - open-policy-agent

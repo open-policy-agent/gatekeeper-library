@@ -10,7 +10,13 @@ tests:
       - name: example-disallowed
         object: samples/psp-fsgroup/example_disallowed.yaml
         assertions:
-          - violations: yes
+          - violations: 1
+            message: "The provided pod spec fsGroup is not allowed, pod: fsgroup-disallowed"
+      - name: example-disallowed-negative
+        object: samples/psp-fsgroup/example_disallowed_negative.yaml
+        assertions:
+          - violations: 1
+            message: "The provided pod spec fsGroup is not allowed, pod: fsgroup-negative"
       - name: example-allowed
         object: samples/psp-fsgroup/example_allowed.yaml
         assertions:
@@ -42,11 +48,13 @@ tests:
       - name: example-disallowed-2000
         object: samples/psp-fsgroup/example_disallowed.yaml
         assertions:
-          - violations: yes
+          - violations: 1
+            message: "The provided pod spec fsGroup is not allowed, pod: fsgroup-disallowed"
       - name: example-disallowed-500
         object: samples/psp-fsgroup/example_allowed.yaml
         assertions:
-          - violations: yes
+          - violations: 1
+            message: "The provided pod spec fsGroup is not allowed, pod: fsgroup-allowed"
       - name: update
         object: samples/psp-fsgroup/update.yaml
         assertions:
@@ -58,8 +66,32 @@ tests:
       - name: example-disallowed-omitted-fsgroup
         object: samples/psp-fsgroup-mustrunas/example_disallowed_omitted.yaml
         assertions:
-          - violations: yes
+          - violations: 1
+            message: "The provided pod spec fsGroup is not allowed, pod: nginx-fsgroup-omitted"
+      - name: example-disallowed-negative
+        object: samples/psp-fsgroup/example_disallowed_negative.yaml
+        assertions:
+          - violations: 1
+            message: "The provided pod spec fsGroup is not allowed, pod: fsgroup-negative"
       - name: example-allowed-in-range
         object: samples/psp-fsgroup-mustrunas/example_allowed.yaml
         assertions:
           - violations: no
+  - name: fsgroup-range-without-min
+    template: template.yaml
+    constraint: samples/psp-fsgroup-no-min/constraint.yaml
+    cases:
+      - name: example-disallowed-500
+        object: samples/psp-fsgroup/example_allowed.yaml
+        assertions:
+          - violations: 1
+            message: "The provided pod spec fsGroup is not allowed, pod: fsgroup-allowed"
+  - name: fsgroup-range-without-max
+    template: template.yaml
+    constraint: samples/psp-fsgroup-no-max/constraint.yaml
+    cases:
+      - name: example-disallowed-500
+        object: samples/psp-fsgroup/example_allowed.yaml
+        assertions:
+          - violations: 1
+            message: "The provided pod spec fsGroup is not allowed, pod: fsgroup-allowed"
