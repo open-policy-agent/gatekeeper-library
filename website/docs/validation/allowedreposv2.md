@@ -6,7 +6,7 @@ title: Allowed Images
 # Allowed Images
 
 ## Description
-This policy enforces that container images must begin with a string from a specified list. The updated version, K8sAllowedReposv2, introduces support for exact match and glob-like syntax to enhance security: 1. Exact Match: By default, if the * character is not specified, the policy strictly checks for an exact match of the full registry, repository, and/or the image name. 2. Glob-like Syntax: Adding * at the end of a prefix allows prefix-based matching (e.g., registry.example.com/project/*). Only the * wildcard at the end of a string is supported. 3. Security Note: To avoid bypasses scenarios, ensure prefixes include a trailing / where appropriate (e.g., registry.example.com/project/*).
+This policy enforces that container images must begin with a string from a specified list. The updated version, K8sAllowedReposv2, introduces support for exact match and glob-like syntax to enhance security: 1. Exact Match: By default, if the * character is not specified, the policy strictly checks for an exact match of the full registry, repository, and/or the image name. 2. Glob-like Syntax: Adding * at the end of a prefix allows prefix-based matching (e.g., registry.example.com/project/*). Only the * wildcard at the end of a string is supported. 3. Security Note: To avoid bypasses scenarios, ensure prefixes include a trailing / where appropriate (e.g., registry.example.com/project/*). Image volumes (`spec.volumes[].image.reference`) are checked by the same rules as container images.
 
 ## Template
 ```yaml
@@ -16,13 +16,14 @@ metadata:
   name: k8sallowedreposv2
   annotations:
     metadata.gatekeeper.sh/title: "Allowed Images"
-    metadata.gatekeeper.sh/version: 1.0.0
+    metadata.gatekeeper.sh/version: 1.1.0
     description: >-
       This policy enforces that container images must begin with a string from a specified list.
       The updated version, K8sAllowedReposv2, introduces support for exact match and glob-like syntax to enhance security:
       1. Exact Match: By default, if the * character is not specified, the policy strictly checks for an exact match of the full registry, repository, and/or the image name.
       2. Glob-like Syntax: Adding * at the end of a prefix allows prefix-based matching (e.g., registry.example.com/project/*). Only the * wildcard at the end of a string is supported.
       3. Security Note: To avoid bypasses scenarios, ensure prefixes include a trailing / where appropriate (e.g., registry.example.com/project/*).
+      Image volumes (`spec.volumes[].image.reference`) are checked by the same rules as container images.
 spec:
   crd:
     spec:
@@ -61,6 +62,12 @@ spec:
           msg := sprintf("ephemeralContainer <%v> has an invalid image <%v>, allowed images are %v", [container.name, container.image, input.parameters.allowedImages])
         }
 
+        violation[{"msg": msg}] {
+          volume := image_volumes[_]
+          not image_matches(volume.image, input.parameters.allowedImages)
+          msg := sprintf("volume <%v> has an invalid image <%v>, allowed images are %v", [volume.name, volume.image, input.parameters.allowedImages])
+        }
+
         image_matches(image, images) {
           i_image := images[_]  # Iterate through all images in the allowed list
           not endswith(i_image, "*")  # Check for exact match if the image does not end with *
@@ -72,6 +79,16 @@ spec:
           endswith(i_image, "*")  # Check for prefix match if the image ends with *
           prefix := trim_suffix(i_image, "*")
           startswith(image, prefix)
+        }
+
+        # Image volumes (spec.volumes[].image) pull their contents from a registry like a
+        # container image, so their reference is checked by the same rules. Volumes without
+        # an image source, or with an empty reference, are skipped.
+        image_volumes[v] {
+          volume := input.review.object.spec.volumes[_]
+          reference := volume.image.reference
+          reference != ""
+          v := {"name": volume.name, "image": reference}
         }
 
 ```
@@ -394,6 +411,82 @@ Usage
 
 ```shell
 kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/general/allowedreposv2/samples/repo-must-be-openpolicyagent/example_disallowed_images.yaml
+```
+
+</details>
+<details>
+<summary>image-volume-allowed</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: opa-allowed-image-volume
+spec:
+  containers:
+    - name: opa
+      image: openpolicyagent/opa:0.9.2
+      args:
+        - "run"
+        - "--server"
+        - "--addr=localhost:8080"
+      volumeMounts:
+        - name: cache
+          mountPath: /cache
+        - name: data
+          mountPath: /data
+  volumes:
+    - name: cache
+      emptyDir: {}
+    - name: data
+      image:
+        reference: openpolicyagent/opa:0.9.2
+        pullPolicy: IfNotPresent
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/general/allowedreposv2/samples/repo-must-be-openpolicyagent/example_allowed_image_volume.yaml
+```
+
+</details>
+<details>
+<summary>image-volume-disallowed</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: opa-disallowed-image-volume
+spec:
+  containers:
+    - name: opa
+      image: openpolicyagent/opa:0.9.2
+      args:
+        - "run"
+        - "--server"
+        - "--addr=localhost:8080"
+      volumeMounts:
+        - name: cache
+          mountPath: /cache
+        - name: data
+          mountPath: /data
+  volumes:
+    - name: cache
+      emptyDir: {}
+    - name: data
+      image:
+        reference: quay.io/crio/artifact:v2
+        pullPolicy: IfNotPresent
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/general/allowedreposv2/samples/repo-must-be-openpolicyagent/example_disallowed_image_volume.yaml
 ```
 
 </details>

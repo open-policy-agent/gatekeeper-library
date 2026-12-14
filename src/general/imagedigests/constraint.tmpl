@@ -4,9 +4,10 @@ metadata:
   name: k8simagedigests
   annotations:
     metadata.gatekeeper.sh/title: "Image Digests"
-    metadata.gatekeeper.sh/version: 1.0.1
+    metadata.gatekeeper.sh/version: 1.1.0
     description: >-
       Requires container images to contain a digest.
+      Image volumes (`spec.volumes[].image.reference`) are checked by the same rules as container images.
 
       https://kubernetes.io/docs/concepts/containers/images/
 spec:
@@ -24,7 +25,7 @@ spec:
           properties:
             exemptImages:
               description: >-
-                Any container that uses an image that matches an entry in this list will be excluded
+                Any container or image volume that uses an image that matches an entry in this list will be excluded
                 from enforcement. Prefix-matching can be signified with `*`. For example: `my-image-*`.
 
                 It is recommended that users use the fully-qualified Docker image name (e.g. start with a domain name)
