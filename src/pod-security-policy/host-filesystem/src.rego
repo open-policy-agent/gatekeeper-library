@@ -9,7 +9,13 @@ violation[{"msg": msg, "details": {}}] {
     volume := input_hostpath_volumes[_]
     allowedPaths := get_allowed_paths(input)
     input_hostpath_violation(allowedPaths, volume)
-    msg := sprintf("HostPath volume %v is not allowed, pod: %v. Allowed path: %v", [volume, input.review.object.metadata.name, allowedPaths])
+    msg := sprintf("HostPath volume %v is not allowed, pod: %v. Allowed path: %v", [volume, pod_name, allowedPaths])
+}
+
+# A Pod created with generateName may have no name yet. An undefined name must not suppress the violation.
+pod_name = name {
+    metadata := object.get(input.review.object, "metadata", {})
+    name := object.get(metadata, "name", "unspecified")
 }
 
 input_hostpath_violation(allowedPaths, _) {

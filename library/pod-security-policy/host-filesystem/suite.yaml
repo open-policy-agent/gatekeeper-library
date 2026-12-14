@@ -35,3 +35,81 @@ tests:
       object: samples/no-host-paths/example_allowed_no_volumes.yaml
       assertions:
         - violations: no
+  - name: path-segment-match
+    template: template.yaml
+    constraint: samples/path-segment-match/constraint.yaml
+    cases:
+    - name: subdirectory-allowed
+      object: samples/path-segment-match/example_allowed_subdirectory.yaml
+      assertions:
+        - violations: no
+    - name: exact-path-allowed
+      object: samples/path-segment-match/example_allowed_exact.yaml
+      assertions:
+        - violations: no
+    - name: sibling-directory-disallowed
+      object: samples/path-segment-match/example_disallowed_sibling.yaml
+      assertions:
+        - violations: yes
+    - name: generate-name-only-disallowed
+      object: samples/path-segment-match/example_disallowed_generate_name.yaml
+      assertions:
+        - violations: 1
+          message: "pod: unspecified"
+  - name: trailing-slash-prefix
+    template: template.yaml
+    constraint: samples/trailing-slash-prefix/constraint.yaml
+    cases:
+    - name: exact-path-allowed
+      object: samples/path-segment-match/example_allowed_exact.yaml
+      assertions:
+        - violations: no
+    - name: subdirectory-allowed
+      object: samples/path-segment-match/example_allowed_subdirectory.yaml
+      assertions:
+        - violations: no
+    - name: sibling-directory-disallowed
+      object: samples/path-segment-match/example_disallowed_sibling.yaml
+      assertions:
+        - violations: yes
+  - name: empty-path-prefix
+    template: template.yaml
+    constraint: samples/empty-path-prefix/constraint.yaml
+    cases:
+    - name: empty-prefix-does-not-match-etc
+      object: samples/empty-path-prefix/example_disallowed_etc.yaml
+      assertions:
+        - violations: yes
+  - name: root-path-prefix
+    template: template.yaml
+    constraint: samples/root-path-prefix/constraint.yaml
+    cases:
+    - name: root-prefix-allows-any-path
+      object: samples/readonly-unset/example_disallowed_etc.yaml
+      assertions:
+        - violations: no
+  - name: readonly-unset
+    template: template.yaml
+    constraint: samples/readonly-unset/constraint.yaml
+    cases:
+    - name: disallowed-path-without-readonly-param
+      object: samples/readonly-unset/example_disallowed_etc.yaml
+      assertions:
+        - violations: 1
+          message: "/etc"
+    - name: allowed-path-without-readonly-param
+      object: samples/path-segment-match/example_allowed_subdirectory.yaml
+      assertions:
+        - violations: no
+  - name: readonly-no-volumemounts
+    template: template.yaml
+    constraint: samples/readonly-no-volumemounts/constraint.yaml
+    cases:
+    - name: container-without-volumemounts-allowed
+      object: samples/readonly-no-volumemounts/example_allowed_sidecar.yaml
+      assertions:
+        - violations: no
+    - name: sibling-directory-disallowed
+      object: samples/readonly-no-volumemounts/example_disallowed_sidecar_sibling.yaml
+      assertions:
+        - violations: yes
