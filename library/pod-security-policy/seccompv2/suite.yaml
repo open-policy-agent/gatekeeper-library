@@ -68,3 +68,21 @@ tests:
     assertions:
     - violations: 1
       message: "Seccomp profile 'not configured' is not allowed for container 'nginx'. Found at: no explicit profile found"
+- name: seccompv2-omitted-localhost-files
+  template: template.yaml
+  constraint: samples/psp-seccomp-omitted-localhost/constraint.yaml
+  cases:
+  - name: example-allowed-runtimedefault
+    object: samples/psp-seccomp-omitted-localhost/example_allowed_runtimedefault.yaml
+    assertions:
+    - violations: no
+  - name: example-disallowed-named-localhost-profile
+    object: samples/psp-seccomp-omitted-localhost/example_disallowed_localhost.yaml
+    assertions:
+    - violations: 1
+      message: "Seccomp profile 'Localhost' [wW]ith file 'profile.json' is not allowed for container 'nginx'. Found at: pod securityContext."
+  - name: example-disallowed-localhost-profile-without-file
+    object: samples/psp-seccomp-omitted-localhost/example_disallowed_localhost_no_file.yaml
+    assertions:
+    - violations: 1
+      message: "Seccomp profile 'Localhost' [wW]ith file '' is not allowed for container 'nginx'. Found at: pod securityContext."
