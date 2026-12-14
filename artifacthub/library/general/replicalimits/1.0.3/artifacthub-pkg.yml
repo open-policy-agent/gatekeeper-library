@@ -1,0 +1,22 @@
+version: 1.0.3
+name: k8sreplicalimits
+displayName: Replica Limits
+createdAt: "2026-12-11T05:25:21Z"
+description: Requires that objects with the field `spec.replicas` (Deployments, ReplicaSets, etc.) specify a number of replicas within defined ranges.
+digest: d5a6b73cadeb02e49dde531c64b7c7d7fecd1ff9dd29c48db7948749692e5be7
+license: Apache-2.0
+homeURL: https://open-policy-agent.github.io/gatekeeper-library/website/replicalimits
+keywords:
+    - gatekeeper
+    - open-policy-agent
+    - policies
+readme: |-
+    # Replica Limits
+    Requires that objects with the field `spec.replicas` (Deployments, ReplicaSets, etc.) specify a number of replicas within defined ranges.
+install: |-
+    ### Usage
+    ```shell
+    kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/artifacthub/library/general/replicalimits/1.0.3/template.yaml
+    ```
+provider:
+    name: Gatekeeper Library

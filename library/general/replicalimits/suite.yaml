@@ -15,3 +15,23 @@ tests:
     object: samples/replicalimits/example_disallowed.yaml
     assertions:
     - violations: yes
+- name: replica-limit-scale
+  template: template.yaml
+  constraint: samples/replicalimits-scale/constraint.yaml
+  cases:
+  - name: scale-to-zero
+    object: samples/replicalimits-scale/scale_to_zero.yaml
+    assertions:
+    - violations: no
+  - name: scale-within-range
+    object: samples/replicalimits-scale/scale_within_range.yaml
+    assertions:
+    - violations: no
+  - name: scale-between-ranges
+    object: samples/replicalimits-scale/scale_between_ranges.yaml
+    assertions:
+    - violations: yes
+  - name: scale-above-ranges
+    object: samples/replicalimits-scale/scale_above_ranges.yaml
+    assertions:
+    - violations: yes
