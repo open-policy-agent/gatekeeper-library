@@ -5,6 +5,12 @@ test_input_hostpath_block_all {
     results := violation with input as inp
     count(results) == 1
 }
+test_input_hostpath_no_name_not_allowed {
+    review := {"object": {"metadata": {"generateName": "nginx-"}, "spec": {"containers": [{"name": "nginx"}], "volumes": [{"name": "v", "hostPath": {"path": "/var/log-secret"}}]}}}
+    results := violation with input as {"review": review, "parameters": {"allowedHostPaths": [{"pathPrefix": "/var/log"}]}}
+    count(results) == 1
+    contains(results[_].msg, "pod: unspecified.")
+}
 test_input_hostpath_block_all_null_params {
     inp := { "review": input_review, "parameters": null }
     results := violation with input as inp
