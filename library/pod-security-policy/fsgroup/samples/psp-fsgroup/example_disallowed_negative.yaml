@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: fsgroup-negative
+spec:
+  securityContext:
+    fsGroup: -1 # an explicit value is not the same as an omitted fsGroup
+  containers:
+    - name: nginx
+      image: nginx
