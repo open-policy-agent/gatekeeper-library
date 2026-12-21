@@ -1,0 +1,25 @@
+version: 1.1.0
+name: k8sdisallowedtags
+displayName: Disallow tags
+createdAt: "2026-12-03T14:40:16Z"
+description: |-
+    Requires container images to have an image tag different from the ones in the specified list. Image volumes (`spec.volumes[].image.reference`) are checked by the same rules as container images.
+    https://kubernetes.io/docs/concepts/containers/images/#image-names
+digest: ea32f37dfd82fe483e8d50155cf693a441a8387fa546838cceaf995cece00c62
+license: Apache-2.0
+homeURL: https://open-policy-agent.github.io/gatekeeper-library/website/disallowedtags
+keywords:
+    - gatekeeper
+    - open-policy-agent
+    - policies
+readme: |-
+    # Disallow tags
+    Requires container images to have an image tag different from the ones in the specified list. Image volumes (`spec.volumes[].image.reference`) are checked by the same rules as container images.
+    https://kubernetes.io/docs/concepts/containers/images/#image-names
+install: |-
+    ### Usage
+    ```shell
+    kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/artifacthub/library/general/disallowedtags/1.1.0/template.yaml
+    ```
+provider:
+    name: Gatekeeper Library

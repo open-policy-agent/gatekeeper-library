@@ -150,3 +150,68 @@ input_container_dual_denied = [{
     "name": "other",
     "image": "denied/other",
 }]
+
+# image volumes
+test_input_allowed_image_volume {
+    inp := { "review": input_volume_review(input_volumes_with_image("allowed/model@sha256:b0ad43f7ee5edbc0effbc14645ae7055e21bc1973aee5150745632a24a752661")), "parameters": {}}
+    results := violation with input as inp
+    count(results) == 0
+}
+test_input_denied_image_volume {
+    inp := { "review": input_volume_review(input_volumes_with_image("denied/model:v1")), "parameters": {}}
+    results := violation with input as inp
+    count(results) == 1
+    results[_].msg == "volume <model> uses an image without a digest <denied/model:v1>"
+}
+test_input_skipped_volumes_without_image_reference {
+    inp := { "review": input_volume_review(input_volumes_without_image_reference), "parameters": {}}
+    results := violation with input as inp
+    count(results) == 0
+}
+test_input_allowed_image_volume_with_exemption {
+    inp := { "review": input_volume_review(input_volumes_with_image("denied/model:v1")), "parameters": {"exemptImages": ["denied/*"]}}
+    results := violation with input as inp
+    count(results) == 0
+}
+
+input_volume_review(volumes) = output {
+    output = {
+      "object": {
+        "metadata": {
+            "name": "nginx"
+        },
+        "spec": {
+            "containers": input_container_allowed,
+            "volumes": volumes,
+        }
+      }
+     }
+}
+
+input_volumes_with_image(reference) = [
+{
+    "name": "cache",
+    "emptyDir": {},
+},
+{
+    "name": "model",
+    "image": {"reference": reference, "pullPolicy": "IfNotPresent"},
+}]
+
+input_volumes_without_image_reference = [
+{
+    "name": "cache",
+    "emptyDir": {},
+},
+{
+    "name": "config",
+    "configMap": {"name": "app-config"},
+},
+{
+    "name": "unset",
+    "image": {"pullPolicy": "IfNotPresent"},
+},
+{
+    "name": "empty",
+    "image": {"reference": ""},
+}]

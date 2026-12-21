@@ -6,7 +6,7 @@ title: Disallowed Repositories
 # Disallowed Repositories
 
 ## Description
-Disallowed container repositories that begin with a string from the specified list.
+Disallowed container repositories that begin with a string from the specified list. Image volumes (`spec.volumes[].image.reference`) are checked by the same rules as container images.
 
 ## Template
 ```yaml
@@ -16,9 +16,10 @@ metadata:
   name: k8sdisallowedrepos
   annotations:
     metadata.gatekeeper.sh/title: "Disallowed Repositories"
-    metadata.gatekeeper.sh/version: 1.0.0
+    metadata.gatekeeper.sh/version: 1.1.0
     description: >-
       Disallowed container repositories that begin with a string from the specified list.
+      Image volumes (`spec.volumes[].image.reference`) are checked by the same rules as container images.
 spec:
   crd:
     spec:
@@ -58,6 +59,22 @@ spec:
           image := container.image
           startswith(image, input.parameters.repos[_])
           msg := sprintf("ephemeralContainer <%v> has an invalid image repo <%v>, disallowed repos are %v", [container.name, container.image, input.parameters.repos])
+        }
+
+        violation[{"msg": msg}] {
+          volume := image_volumes[_]
+          startswith(volume.image, input.parameters.repos[_])
+          msg := sprintf("volume <%v> has an invalid image repo <%v>, disallowed repos are %v", [volume.name, volume.image, input.parameters.repos])
+        }
+
+        # Image volumes (spec.volumes[].image) pull their contents from a registry like a
+        # container image, so their reference is checked by the same rules. Volumes without
+        # an image source, or with an empty reference, are skipped.
+        image_volumes[v] {
+          volume := input.review.object.spec.volumes[_]
+          reference := volume.image.reference
+          reference != ""
+          v := {"name": volume.name, "image": reference}
         }
 
 ```
@@ -217,6 +234,74 @@ Usage
 
 ```shell
 kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/general/disallowedrepos/samples/repo-must-not-be-k8s-gcr-io/disallowed_all.yaml
+```
+
+</details>
+<details>
+<summary>image-volume-allowed</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kustomize-allowed-image-volume
+spec:
+  containers:
+    - name: kustomize
+      image: registry.k8s.io/kustomize/kustomize:v3.8.9
+      volumeMounts:
+        - name: cache
+          mountPath: /cache
+        - name: data
+          mountPath: /data
+  volumes:
+    - name: cache
+      emptyDir: {}
+    - name: data
+      image:
+        reference: registry.k8s.io/kustomize/kustomize:v3.8.9
+        pullPolicy: IfNotPresent
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/general/disallowedrepos/samples/repo-must-not-be-k8s-gcr-io/example_allowed_image_volume.yaml
+```
+
+</details>
+<details>
+<summary>image-volume-disallowed</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kustomize-disallowed-image-volume
+spec:
+  containers:
+    - name: kustomize
+      image: registry.k8s.io/kustomize/kustomize:v3.8.9
+      volumeMounts:
+        - name: cache
+          mountPath: /cache
+        - name: data
+          mountPath: /data
+  volumes:
+    - name: cache
+      emptyDir: {}
+    - name: data
+      image:
+        reference: k8s.gcr.io/kustomize/kustomize:v3.8.9
+        pullPolicy: IfNotPresent
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/general/disallowedrepos/samples/repo-must-not-be-k8s-gcr-io/example_disallowed_image_volume.yaml
 ```
 
 </details>
