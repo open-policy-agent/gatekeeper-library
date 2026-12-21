@@ -64,7 +64,7 @@ get_allowed_profiles[allowed] {
 get_allowed_profiles[allowed] {
     profile := input.parameters.allowedProfiles[_]
     profile == "Localhost"
-    file := object.get(input.parameters, "allowedLocalhostFiles", [""])[_]
+    file := object.get(input.parameters, "allowedLocalhostFiles", [])[_]
     allowed := {"type": "Localhost", "localHostProfile": file}
 }
 
