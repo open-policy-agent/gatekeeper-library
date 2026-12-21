@@ -42,6 +42,44 @@ test_input_zero_replicas {
     count(results) == 0
 }
 
+# Scaling to 0 via the scale subresource sends a Scale with an empty spec,
+# because spec.replicas is omitted when it is 0.
+test_input_scale_empty_spec_zero_allowed {
+    inp := { "review": review_scale({}), "parameters": input_parameters_multi_range}
+    results := violation with input as inp
+    count(results) == 0
+}
+
+test_input_scale_empty_spec_zero_not_allowed {
+    inp := { "review": review_scale({}), "parameters": input_parameters_valid_range}
+    results := violation with input as inp
+    count(results) == 1
+}
+
+test_input_scale_explicit_zero_allowed {
+    inp := { "review": review_scale({"replicas": 0}), "parameters": input_parameters_multi_range}
+    results := violation with input as inp
+    count(results) == 0
+}
+
+test_input_scale_between_ranges {
+    inp := { "review": review_scale({"replicas": 2}), "parameters": input_parameters_multi_range}
+    results := violation with input as inp
+    count(results) == 1
+}
+
+test_input_scale_within_second_range {
+    inp := { "review": review_scale({"replicas": 10}), "parameters": input_parameters_multi_range}
+    results := violation with input as inp
+    count(results) == 0
+}
+
+test_input_scale_above_ranges {
+    inp := { "review": review_scale({"replicas": 100}), "parameters": input_parameters_multi_range}
+    results := violation with input as inp
+    count(results) == 1
+}
+
 empty = {
   "object": {
     "metadata": {
@@ -68,6 +106,22 @@ review(replicas) = output {
   }
 }
 
+review_scale(spec) = output {
+  output = {
+    "kind": {
+      "kind": "Scale",
+      "version": "v1",
+      "group": "autoscaling",
+    },
+    "object": {
+      "metadata": {
+        "name": "nginx"
+      },
+      "spec": spec,
+    }
+  }
+}
+
 input_parameters_valid_range = {
     "ranges": [
     {
@@ -81,6 +135,18 @@ input_parameters_zero_range = {
     {
         "min_replicas": 0,
         "max_replicas": 0
+    }]
+}
+
+input_parameters_multi_range = {
+    "ranges": [
+    {
+        "min_replicas": 0,
+        "max_replicas": 0
+    },
+    {
+        "min_replicas": 3,
+        "max_replicas": 50
     }]
 }
 
