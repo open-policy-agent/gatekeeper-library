@@ -4,7 +4,7 @@ metadata:
   name: k8spspfsgroup
   annotations:
     metadata.gatekeeper.sh/title: "FS Group"
-    metadata.gatekeeper.sh/version: 1.1.0
+    metadata.gatekeeper.sh/version: 1.1.1
     description: >-
       Controls allocating an FSGroup that owns the Pod's volumes. Corresponds
       to the `fsGroup` field in a PodSecurityPolicy. For more information, see
@@ -50,20 +50,23 @@ spec:
           variables:
           - name: isUpdate
             expression: has(request.operation) && request.operation == "UPDATE"
-          - name: fsGroup
-            expression: '!has(variables.anyObject.spec.securityContext) ? "" : !has(variables.anyObject.spec.securityContext.fsGroup) ? "" : variables.anyObject.spec.securityContext.fsGroup'
+          - name: hasFsGroup
+            expression: has(variables.anyObject.spec.securityContext) && has(variables.anyObject.spec.securityContext.fsGroup)
+          - name: podName
+            expression: |
+              has(variables.anyObject.metadata) && has(variables.anyObject.metadata.name) ? string(variables.anyObject.metadata.name) : "unspecified"
           - name: ruleString
             expression: |
               !has(variables.params.rule) ? "unspecified" : string(variables.params.rule)
           - name: rangesString
             expression: |
-              !has(variables.params.ranges) ? "unspecified" : size(variables.params.ranges) == 0 ? "empty" : variables.params.ranges.map(r, string(r)).join(", ")
+              !has(variables.params.ranges) ? "unspecified" : size(variables.params.ranges) == 0 ? "empty" : variables.params.ranges.map(r, "{min: " + (has(r.min) ? string(r.min) : "unspecified") + ", max: " + (has(r.max) ? string(r.max) : "unspecified") + "}").join(", ")
           - name: input_fsGroup_allowed
             expression: |
-              !has(variables.params.rule) ? true : variables.params.rule == "RunAsAny" ? true : variables.params.rule == "MayRunAs" && variables.fsGroup == "" ? true : (variables.params.rule == "MayRunAs" || variables.params.rule == "MustRunAs") && has(variables.params.ranges) && size(variables.params.ranges) > 0 ? variables.params.ranges.exists(range, range.min <= variables.fsGroup && range.max >= variables.fsGroup) : false
+              !has(variables.params.rule) ? true : variables.params.rule == "RunAsAny" ? true : variables.params.rule == "MayRunAs" && !variables.hasFsGroup ? true : (variables.params.rule == "MayRunAs" || variables.params.rule == "MustRunAs") && variables.hasFsGroup && has(variables.params.ranges) ? variables.params.ranges.exists(range, has(range.min) && has(range.max) && range.min <= variables.anyObject.spec.securityContext.fsGroup && range.max >= variables.anyObject.spec.securityContext.fsGroup) : false
           validations:
           - expression: 'variables.isUpdate || variables.input_fsGroup_allowed'
-            messageExpression: '"The provided pod spec fsGroup is not allowed, pod: " + variables.anyObject.metadata.name + ". Allowed fsGroup rule: " + variables.ruleString + ", allowed fsGroup ranges: " + variables.rangesString'
+            messageExpression: '"The provided pod spec fsGroup is not allowed, pod: " + variables.podName + ". Allowed fsGroup rule: " + variables.ruleString + ", allowed fsGroup ranges: " + variables.rangesString'
       - engine: Rego
         source:
           rego: |
@@ -77,7 +80,13 @@ spec:
                 has_field(input.parameters, "rule")
                 spec := input.review.object.spec
                 not input_fsGroup_allowed(spec)
-                msg := sprintf("The provided pod spec fsGroup is not allowed, pod: %v. Allowed fsGroup: %v", [input.review.object.metadata.name, input.parameters])
+                msg := sprintf("The provided pod spec fsGroup is not allowed, pod: %v. Allowed fsGroup: %v", [pod_name, input.parameters])
+            }
+
+            # A Pod created with generateName may have no name yet. An undefined name must not suppress the violation.
+            pod_name = name {
+                metadata := object.get(input.review.object, "metadata", {})
+                name := object.get(metadata, "name", "unspecified")
             }
 
             input_fsGroup_allowed(_) {
