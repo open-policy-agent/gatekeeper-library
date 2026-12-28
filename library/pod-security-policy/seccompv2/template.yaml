@@ -4,7 +4,7 @@ metadata:
   name: k8spspseccompv2
   annotations:
     metadata.gatekeeper.sh/title: "Seccomp V2"
-    metadata.gatekeeper.sh/version: 1.0.1
+    metadata.gatekeeper.sh/version: 1.0.2
     metadata.gatekeeper.sh/bundle: "pod-security-baseline, pod-security-restricted"
     description: >-
       Controls the seccomp profile used by containers. Corresponds to the
@@ -97,7 +97,7 @@ spec:
               variables.params.allowedProfiles.filter(profile, profile != "Localhost").map(profile, {"type": profile})
           - name: inputLocalHostProfiles
             expression: |
-              variables.params.allowedProfiles.exists(profile, profile == "Localhost") ? variables.params.allowedLocalhostFiles.map(file, {"type": "Localhost", "localHostProfile": string(file)}) : []
+              (variables.params.allowedProfiles.exists(profile, profile == "Localhost") && has(variables.params.allowedLocalhostFiles)) ? variables.params.allowedLocalhostFiles.map(file, {"type": "Localhost", "localHostProfile": string(file)}) : []
           - name: inputAllowedProfiles
             expression: |
               variables.inputNonLocalHostProfiles + variables.inputLocalHostProfiles
@@ -234,7 +234,7 @@ spec:
             get_allowed_profiles[allowed] {
                 profile := input.parameters.allowedProfiles[_]
                 profile == "Localhost"
-                file := object.get(input.parameters, "allowedLocalhostFiles", [""])[_]
+                file := object.get(input.parameters, "allowedLocalhostFiles", [])[_]
                 allowed := {"type": "Localhost", "localHostProfile": file}
             }
 

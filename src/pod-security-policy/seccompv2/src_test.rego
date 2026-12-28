@@ -202,7 +202,7 @@ test_translation_seccomp_allowed_context_localhost_wildcard_file {
 test_translation_seccomp_allowed_context_localhost_no_file {
     inp := {"parameters": input_parameters_sc_localhost_no_file}
     output := get_allowed_profiles with input as inp
-    output == {{"localHostProfile": "", "type": "Localhost"}}
+    output == set()
 }
 
 test_translation_seccomp_allowed_context_localhost_with_file {

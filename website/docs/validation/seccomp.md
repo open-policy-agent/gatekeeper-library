@@ -16,7 +16,7 @@ metadata:
   name: k8spspseccomp
   annotations:
     metadata.gatekeeper.sh/title: "Seccomp"
-    metadata.gatekeeper.sh/version: 1.1.0
+    metadata.gatekeeper.sh/version: 1.1.1
     description: >-
       Controls the seccomp profile used by containers. Corresponds to the
       `seccomp.security.alpha.kubernetes.io/allowedProfileNames` annotation on
@@ -56,7 +56,7 @@ spec:
                 `localhost/some-profile.json`. The item `localhost/*` will allow any localhost based profile.
 
                 Can also use the securityContext naming scheme: `RuntimeDefault`, `Unconfined`
-                and/or `Localhost`. For securityContext `Localhost`, use the parameter `allowedLocalhostProfiles`
+                and/or `Localhost`. For securityContext `Localhost`, use the parameter `allowedLocalhostFiles`
                 to list the allowed profile JSON files.
 
                 The policy code will translate between the two schemes so it is not necessary to use both.
@@ -126,7 +126,7 @@ spec:
               variables.inputAllowedProfiles.exists(profile, profile == "Localhost")
           - name: derivedAllowedLocalhostFiles
             expression: |
-              variables.allowSecurityContextLocalhost ? variables.params.allowedLocalhostFiles.map(file, "localhost/" + file) : []
+              variables.allowSecurityContextLocalhost ? variables.allowedLocalhostFiles.map(file, "localhost/" + file) : []
           - name: localhostWildcardAllowed
             expression: |
               variables.inputAllowedProfiles.exists(profile, profile == "localhost/*") || variables.derivedAllowedLocalhostFiles.exists(profile, profile == "localhost/*")
@@ -283,10 +283,18 @@ spec:
                 allowed := input.parameters.allowedProfiles[_]
             }
 
+            # Seccomp non-Localhost (RuntimeDefault / Unconfined) to annotation translation
+            get_allowed_profiles[allowed] {
+                profile := input.parameters.allowedProfiles[_]
+                profile != "Localhost"
+                not contains(profile, "/")
+                allowed := canonicalize_seccomp_profile({"type": profile, "localhostProfile": ""}, "")[_]
+            }
+
             # Seccomp Localhost to annotation translation
             get_allowed_profiles[allowed] {
                 profile := input.parameters.allowedProfiles[_]
-                not contains(profile, "/")
+                profile == "Localhost"
                 file := object.get(input.parameters, "allowedLocalhostFiles", [])[_]
                 allowed := canonicalize_seccomp_profile({"type": profile, "localhostProfile": file}, "")[_]
             }
@@ -658,6 +666,90 @@ Usage
 
 ```shell
 kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/seccomp/samples/psp-seccomp/example_disallowed_localhost.yaml
+```
+
+</details>
+
+
+</details><details>
+<summary>seccomp-omitted-localhost-files</summary>
+
+<details>
+<summary>constraint</summary>
+
+```yaml
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPSeccomp
+metadata:
+  name: psp-seccomp-omitted-localhost
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+  parameters:
+    allowedProfiles:
+    - RuntimeDefault
+    - Localhost
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/seccomp/samples/psp-seccomp-omitted-localhost/constraint.yaml
+```
+
+</details>
+
+<details>
+<summary>example-allowed-runtimedefault</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-seccomp-runtimedefault
+spec:
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: nginx
+      image: nginx
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/seccomp/samples/psp-seccomp-omitted-localhost/example_allowed_runtimedefault.yaml
+```
+
+</details>
+<details>
+<summary>example-disallowed-named-localhost-profile</summary>
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-seccomp-localhost
+spec:
+  securityContext:
+    seccompProfile:
+      type: Localhost
+      localhostProfile: profile.json
+  containers:
+    - name: nginx
+      image: nginx
+
+```
+
+Usage
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/library/pod-security-policy/seccomp/samples/psp-seccomp-omitted-localhost/example_disallowed_localhost.yaml
 ```
 
 </details>

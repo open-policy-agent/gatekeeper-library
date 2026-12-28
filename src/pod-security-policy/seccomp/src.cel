@@ -42,7 +42,7 @@ variables:
     variables.inputAllowedProfiles.exists(profile, profile == "Localhost")
 - name: derivedAllowedLocalhostFiles
   expression: |
-    variables.allowSecurityContextLocalhost ? variables.params.allowedLocalhostFiles.map(file, "localhost/" + file) : []
+    variables.allowSecurityContextLocalhost ? variables.allowedLocalhostFiles.map(file, "localhost/" + file) : []
 - name: localhostWildcardAllowed
   expression: |
     variables.inputAllowedProfiles.exists(profile, profile == "localhost/*") || variables.derivedAllowedLocalhostFiles.exists(profile, profile == "localhost/*")

@@ -55,10 +55,18 @@ get_allowed_profiles[allowed] {
     allowed := input.parameters.allowedProfiles[_]
 }
 
+# Seccomp non-Localhost (RuntimeDefault / Unconfined) to annotation translation
+get_allowed_profiles[allowed] {
+    profile := input.parameters.allowedProfiles[_]
+    profile != "Localhost"
+    not contains(profile, "/")
+    allowed := canonicalize_seccomp_profile({"type": profile, "localhostProfile": ""}, "")[_]
+}
+
 # Seccomp Localhost to annotation translation
 get_allowed_profiles[allowed] {
     profile := input.parameters.allowedProfiles[_]
-    not contains(profile, "/")
+    profile == "Localhost"
     file := object.get(input.parameters, "allowedLocalhostFiles", [])[_]
     allowed := canonicalize_seccomp_profile({"type": profile, "localhostProfile": file}, "")[_]
 }

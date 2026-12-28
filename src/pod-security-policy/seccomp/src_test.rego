@@ -653,3 +653,9 @@ allowed_full_translated_annotation_style = {
     "localhost/profile2.json",
     "unconfined",
 }
+
+test_translation_seccomp_allowed_context_runtimedefault_no_localhost_files {
+    inp := {"parameters": {"allowedProfiles": ["RuntimeDefault"]}}
+    output := get_allowed_profiles with input as inp
+    output == {"RuntimeDefault", "runtime/default", "docker/default"}
+}
