@@ -1,0 +1,25 @@
+version: 1.1.0
+name: k8simagedigests
+displayName: Image Digests
+createdAt: "2026-12-03T14:40:16Z"
+description: |-
+    Requires container images to contain a digest. Image volumes (`spec.volumes[].image.reference`) are checked by the same rules as container images.
+    https://kubernetes.io/docs/concepts/containers/images/
+digest: 6f4eb15a024eb5f4ac55b7f582a732a5e1a4d0c5ed124423e8f65e6c63cbdf11
+license: Apache-2.0
+homeURL: https://open-policy-agent.github.io/gatekeeper-library/website/imagedigests
+keywords:
+    - gatekeeper
+    - open-policy-agent
+    - policies
+readme: |-
+    # Image Digests
+    Requires container images to contain a digest. Image volumes (`spec.volumes[].image.reference`) are checked by the same rules as container images.
+    https://kubernetes.io/docs/concepts/containers/images/
+install: |-
+    ### Usage
+    ```shell
+    kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/artifacthub/library/general/imagedigests/1.1.0/template.yaml
+    ```
+provider:
+    name: Gatekeeper Library

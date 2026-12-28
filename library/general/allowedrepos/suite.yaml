@@ -41,3 +41,13 @@ tests:
       violations: 1
     - message: ephemeralContainer
       violations: 1
+  - name: image-volume-allowed
+    object: samples/repo-must-be-openpolicyagent/example_allowed_image_volume.yaml
+    assertions:
+    - violations: no
+  - name: image-volume-disallowed
+    object: samples/repo-must-be-openpolicyagent/example_disallowed_image_volume.yaml
+    assertions:
+    - violations: 1
+    - message: volume <data>
+      violations: 1

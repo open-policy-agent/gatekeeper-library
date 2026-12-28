@@ -1,0 +1,22 @@
+version: 1.1.0
+name: k8sallowedrepos
+displayName: Allowed Repositories
+createdAt: "2026-12-03T14:40:15Z"
+description: Requires container images to begin with a string from the specified list. To prevent bypasses, ensure a '/' is added when specifying DockerHub repositories or custom registries. If exact matches or glob-like syntax are preferred, use the k8sallowedreposv2 policy. Image volumes (`spec.volumes[].image.reference`) are checked by the same rules as container images.
+digest: 2fc7a612500602b4bd711b1908ce9f9683e3de906ac011dd256dc3ad4c07feb9
+license: Apache-2.0
+homeURL: https://open-policy-agent.github.io/gatekeeper-library/website/allowedrepos
+keywords:
+    - gatekeeper
+    - open-policy-agent
+    - policies
+readme: |-
+    # Allowed Repositories
+    Requires container images to begin with a string from the specified list. To prevent bypasses, ensure a '/' is added when specifying DockerHub repositories or custom registries. If exact matches or glob-like syntax are preferred, use the k8sallowedreposv2 policy. Image volumes (`spec.volumes[].image.reference`) are checked by the same rules as container images.
+install: |-
+    ### Usage
+    ```shell
+    kubectl apply -f https://raw.githubusercontent.com/open-policy-agent/gatekeeper-library/master/artifacthub/library/general/allowedrepos/1.1.0/template.yaml
+    ```
+provider:
+    name: Gatekeeper Library
