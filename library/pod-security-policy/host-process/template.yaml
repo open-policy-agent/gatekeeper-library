@@ -4,7 +4,7 @@ metadata:
   name: k8spsphostprocess
   annotations:
     metadata.gatekeeper.sh/title: "Host Process"
-    metadata.gatekeeper.sh/version: 1.0.1
+    metadata.gatekeeper.sh/version: 1.0.2
     metadata.gatekeeper.sh/bundle: "pod-security-baseline, pod-security-restricted"
     description: >-
       Disallows HostProcess containers for Windows pods.
@@ -83,7 +83,7 @@ spec:
                 container.securityContext.windowsOptions.hostProcess
               ).map(container, "HostProcess container is not allowed: " + container.name + ", securityContext.windowsOptions.hostProcess: true")
           - name: isUpdate
-            expression: has(request.operation) && request.operation == "UPDATE"
+            expression: has(request.operation) && request.operation == "UPDATE" && !(has(request.subResource) && request.subResource == "ephemeralcontainers")
           validations:
           - expression: 'variables.isUpdate || !variables.podHostProcess'
             messageExpression: '"HostProcess is not allowed at pod level: " + variables.anyObject.metadata.name'
@@ -94,12 +94,12 @@ spec:
           rego: |
             package k8spsphostprocess
 
-            import data.lib.exclude_update.is_update
+            import data.lib.exclude_update.skip_update
             import data.lib.exempt_container.is_exempt
 
             violation[{"msg": msg, "details": {}}] {
                 # spec.securityContext.windowsOptions.hostProcess field is immutable.
-                not is_update(input.review)
+                not skip_update(input.review)
 
                 # Check pod-level securityContext
                 input.review.object.spec.securityContext.windowsOptions.hostProcess == true
@@ -108,7 +108,7 @@ spec:
 
             violation[{"msg": msg, "details": {}}] {
                 # spec.containers.securityContext.windowsOptions.hostProcess field is immutable.
-                not is_update(input.review)
+                not skip_update(input.review)
 
                 c := input_containers[_]
                 not is_exempt(c)
@@ -133,6 +133,20 @@ spec:
 
               is_update(review) {
                   review.operation == "UPDATE"
+              }
+
+              # Ephemeral containers can only be added through an UPDATE on the
+              # pods/ephemeralcontainers subresource (kubectl debug). That UPDATE carries new
+              # containers, so it must be validated like a CREATE and is not skipped. The whole
+              # pod is revalidated on such an update, which is intentional: a debug container
+              # cannot be added to a pod that is already out of policy.
+              is_ephemeral_containers_update(review) {
+                  review.subResource == "ephemeralcontainers"
+              }
+
+              skip_update(review) {
+                  is_update(review)
+                  not is_ephemeral_containers_update(review)
               }
             - |
               package lib.exempt_container

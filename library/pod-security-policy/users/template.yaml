@@ -4,7 +4,7 @@ metadata:
   name: k8spspallowedusers
   annotations:
     metadata.gatekeeper.sh/title: "Allowed Users"
-    metadata.gatekeeper.sh/version: 1.0.3
+    metadata.gatekeeper.sh/version: 1.0.4
     metadata.gatekeeper.sh/bundle: "pod-security-restricted"
     description: >-
       Controls the user and group IDs of the container and some volumes.
@@ -136,12 +136,12 @@ spec:
       rego: |
         package k8spspallowedusers
 
-        import data.lib.exclude_update.is_update
+        import data.lib.exclude_update.skip_update
         import data.lib.exempt_container.is_exempt
 
         violation[{"msg": msg}] {
           # runAsUser, runAsGroup, supplementalGroups, fsGroup fields are immutable.
-          not is_update(input.review)
+          not skip_update(input.review)
 
           fields := ["runAsUser", "runAsGroup", "supplementalGroups", "fsGroup"]
           field := fields[_]
@@ -267,6 +267,20 @@ spec:
 
           is_update(review) {
               review.operation == "UPDATE"
+          }
+
+          # Ephemeral containers can only be added through an UPDATE on the
+          # pods/ephemeralcontainers subresource (kubectl debug). That UPDATE carries new
+          # containers, so it must be validated like a CREATE and is not skipped. The whole
+          # pod is revalidated on such an update, which is intentional: a debug container
+          # cannot be added to a pod that is already out of policy.
+          is_ephemeral_containers_update(review) {
+              review.subResource == "ephemeralcontainers"
+          }
+
+          skip_update(review) {
+              is_update(review)
+              not is_ephemeral_containers_update(review)
           }
         - |
           package lib.exempt_container

@@ -1,11 +1,11 @@
 package k8spspprocmount
 
-import data.lib.exclude_update.is_update
+import data.lib.exclude_update.skip_update
 import data.lib.exempt_container.is_exempt
 
 violation[{"msg": msg, "details": {}}] {
     # spec.containers.securityContext.procMount field is immutable.
-    not is_update(input.review)
+    not skip_update(input.review)
 
     c := input_containers[_]
     not is_exempt(c)

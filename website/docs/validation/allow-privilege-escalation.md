@@ -18,7 +18,7 @@ metadata:
   name: k8spspallowprivilegeescalationcontainer
   annotations:
     metadata.gatekeeper.sh/title: "Allow Privilege Escalation in Container"
-    metadata.gatekeeper.sh/version: 1.1.1
+    metadata.gatekeeper.sh/version: 1.1.2
     metadata.gatekeeper.sh/bundle: "pod-security-restricted"
     description: >-
       Controls restricting escalation to root privileges. Corresponds to the
@@ -85,19 +85,19 @@ spec:
                 )
               )
           validations:
-          - expression: '(has(request.operation) && request.operation == "UPDATE") || size(variables.badContainers) == 0'
+          - expression: '(has(request.operation) && request.operation == "UPDATE" && !(has(request.subResource) && request.subResource == "ephemeralcontainers")) || size(variables.badContainers) == 0'
             messageExpression: '"Privilege escalation container is not allowed: " + variables.badContainers.map(c, c.image).join(", ")'
       - engine: Rego
         source:
           rego: |
             package k8spspallowprivilegeescalationcontainer
 
-            import data.lib.exclude_update.is_update
+            import data.lib.exclude_update.skip_update
             import data.lib.exempt_container.is_exempt
 
             violation[{"msg": msg, "details": {}}] {
                 # spec.containers.securityContext.allowPrivilegeEscalation field is immutable.
-                not is_update(input.review)
+                not skip_update(input.review)
 
                 c := input_containers[_]
                 not is_exempt(c)
@@ -130,6 +130,20 @@ spec:
 
             is_update(review) {
                 review.operation == "UPDATE"
+            }
+
+            # Ephemeral containers can only be added through an UPDATE on the
+            # pods/ephemeralcontainers subresource (kubectl debug). That UPDATE carries new
+            # containers, so it must be validated like a CREATE and is not skipped. The whole
+            # pod is revalidated on such an update, which is intentional: a debug container
+            # cannot be added to a pod that is already out of policy.
+            is_ephemeral_containers_update(review) {
+                review.subResource == "ephemeralcontainers"
+            }
+
+            skip_update(review) {
+                is_update(review)
+                not is_ephemeral_containers_update(review)
             }
           - |
             package lib.exempt_container

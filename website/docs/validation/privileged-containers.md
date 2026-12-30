@@ -18,7 +18,7 @@ metadata:
   name: k8spspprivilegedcontainer
   annotations:
     metadata.gatekeeper.sh/title: "Privileged Container"
-    metadata.gatekeeper.sh/version: 1.1.3
+    metadata.gatekeeper.sh/version: 1.1.4
     metadata.gatekeeper.sh/bundle: "pod-security-baseline, pod-security-restricted"
     description: >-
       Controls the ability of any container to enable privileged mode.
@@ -82,7 +82,7 @@ spec:
                 (has(container.securityContext) && has(container.securityContext.privileged) && container.securityContext.privileged)
               ).map(container, "Privileged container is not allowed: " + container.name +", securityContext.privileged: true")
           - name: isUpdate
-            expression: has(request.operation) && request.operation == "UPDATE"
+            expression: has(request.operation) && request.operation == "UPDATE" && !(has(request.subResource) && request.subResource == "ephemeralcontainers")
           validations:
           - expression: variables.isUpdate || size(variables.badContainers) == 0
             messageExpression: 'variables.badContainers.join(", ")' 
@@ -91,12 +91,12 @@ spec:
           rego: |
             package k8spspprivileged
 
-            import data.lib.exclude_update.is_update
+            import data.lib.exclude_update.skip_update
             import data.lib.exempt_container.is_exempt
 
             violation[{"msg": msg, "details": {}}] {
                 # spec.containers.privileged field is immutable.
-                not is_update(input.review)
+                not skip_update(input.review)
 
                 c := input_containers[_]
                 not is_exempt(c)
@@ -121,6 +121,20 @@ spec:
 
               is_update(review) {
                   review.operation == "UPDATE"
+              }
+
+              # Ephemeral containers can only be added through an UPDATE on the
+              # pods/ephemeralcontainers subresource (kubectl debug). That UPDATE carries new
+              # containers, so it must be validated like a CREATE and is not skipped. The whole
+              # pod is revalidated on such an update, which is intentional: a debug container
+              # cannot be added to a pod that is already out of policy.
+              is_ephemeral_containers_update(review) {
+                  review.subResource == "ephemeralcontainers"
+              }
+
+              skip_update(review) {
+                  is_update(review)
+                  not is_ephemeral_containers_update(review)
               }
             - |
               package lib.exempt_container

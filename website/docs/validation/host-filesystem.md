@@ -18,7 +18,7 @@ metadata:
   name: k8spsphostfilesystem
   annotations:
     metadata.gatekeeper.sh/title: "Host Filesystem"
-    metadata.gatekeeper.sh/version: 1.1.2
+    metadata.gatekeeper.sh/version: 1.1.3
     metadata.gatekeeper.sh/bundle: "pod-security-baseline, pod-security-restricted"
     description: >-
       Controls usage of the host filesystem. Corresponds to the
@@ -80,21 +80,21 @@ spec:
                     volume.hostPath.path.startsWith(allowedPath.pathPrefix) && (
                     (!has(allowedPath.readOnly) || !(allowedPath.readOnly)) ||
                       (has(allowedPath.readOnly) && allowedPath.readOnly && !variables.allContainers.exists(c, 
-                      c.volumeMounts.exists(m, m.name == volume.name && (!has(m.readOnly) || !m.readOnly)))))))
-              ).map(volume, "{ hostPath: { path : " + volume.hostPath.path + " }, name: " + volume.name + "}").map(volume, "HostPath volume " + volume + " is not allowed, pod: " + object.metadata.name + ". Allowed path: " + variables.allowedPaths.map(path,  path.pathPrefix + ", readOnly: " + (path.readOnly ? "true" : "false") + "}").join(", "))
+                      has(c.volumeMounts) && c.volumeMounts.exists(m, m.name == volume.name && (!has(m.readOnly) || !m.readOnly)))))))
+              ).map(volume, "{ hostPath: { path : " + volume.hostPath.path + " }, name: " + volume.name + "}").map(volume, "HostPath volume " + volume + " is not allowed, pod: " + object.metadata.name + ". Allowed path: " + variables.allowedPaths.map(path,  path.pathPrefix + ", readOnly: " + ((has(path.readOnly) && path.readOnly) ? "true" : "false") + "}").join(", "))
           validations:
-          - expression: '(has(request.operation) && request.operation == "UPDATE") || size(variables.badHostPaths) == 0'
+          - expression: '(has(request.operation) && request.operation == "UPDATE" && !(has(request.subResource) && request.subResource == "ephemeralcontainers")) || size(variables.badHostPaths) == 0'
             messageExpression: 'variables.badHostPaths.join("\n")'
       - engine: Rego
         source:
           rego: |
             package k8spsphostfilesystem
 
-            import data.lib.exclude_update.is_update
+            import data.lib.exclude_update.skip_update
 
             violation[{"msg": msg, "details": {}}] {
                 # spec.volumes field is immutable.
-                not is_update(input.review)
+                not skip_update(input.review)
 
                 volume := input_hostpath_volumes[_]
                 allowedPaths := get_allowed_paths(input)
@@ -193,6 +193,20 @@ spec:
 
               is_update(review) {
                   review.operation == "UPDATE"
+              }
+
+              # Ephemeral containers can only be added through an UPDATE on the
+              # pods/ephemeralcontainers subresource (kubectl debug). That UPDATE carries new
+              # containers, so it must be validated like a CREATE and is not skipped. The whole
+              # pod is revalidated on such an update, which is intentional: a debug container
+              # cannot be added to a pod that is already out of policy.
+              is_ephemeral_containers_update(review) {
+                  review.subResource == "ephemeralcontainers"
+              }
+
+              skip_update(review) {
+                  is_update(review)
+                  not is_ephemeral_containers_update(review)
               }
 
 ```
