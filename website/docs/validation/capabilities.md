@@ -129,12 +129,12 @@ spec:
           rego: |
             package capabilities
 
-            import data.lib.exclude_update.is_update
+            import data.lib.exclude_update.skip_update
             import data.lib.exempt_container.is_exempt
 
             violation[{"msg": msg}] {
               # spec.containers.securityContext.capabilities field is immutable.
-              not is_update(input.review)
+              not skip_update(input.review)
 
               container := input.review.object.spec.containers[_]
               not is_exempt(container)
@@ -143,7 +143,7 @@ spec:
             }
 
             violation[{"msg": msg}] {
-              not is_update(input.review)
+              not skip_update(input.review)
               container := input.review.object.spec.containers[_]
               not is_exempt(container)
               missing_drop_capabilities(container)
@@ -151,7 +151,7 @@ spec:
             }
 
             violation[{"msg": msg}] {
-              not is_update(input.review)
+              not skip_update(input.review)
               container := input.review.object.spec.initContainers[_]
               not is_exempt(container)
               has_disallowed_capabilities(container)
@@ -159,7 +159,7 @@ spec:
             }
 
             violation[{"msg": msg}] {
-              not is_update(input.review)
+              not skip_update(input.review)
               container := input.review.object.spec.initContainers[_]
               not is_exempt(container)
               missing_drop_capabilities(container)
@@ -167,7 +167,7 @@ spec:
             }
 
             violation[{"msg": msg}] {
-              not is_update(input.review)
+              not skip_update(input.review)
               container := input.review.object.spec.ephemeralContainers[_]
               not is_exempt(container)
               has_disallowed_capabilities(container)
@@ -175,7 +175,7 @@ spec:
             }
 
             violation[{"msg": msg}] {
-              not is_update(input.review)
+              not skip_update(input.review)
               container := input.review.object.spec.ephemeralContainers[_]
               not is_exempt(container)
               missing_drop_capabilities(container)
@@ -211,14 +211,20 @@ spec:
 
             is_update(review) {
                 review.operation == "UPDATE"
-                not is_ephemeral_containers_update(review)
             }
 
-            # Ephemeral containers can only be added with an UPDATE on the
-            # pods/ephemeralcontainers subresource (kubectl debug). That UPDATE carries
-            # new containers and must be validated like a CREATE.
+            # Ephemeral containers can only be added through an UPDATE on the
+            # pods/ephemeralcontainers subresource (kubectl debug). That UPDATE carries new
+            # containers, so it must be validated like a CREATE and is not skipped. The whole
+            # pod is revalidated on such an update, which is intentional: a debug container
+            # cannot be added to a pod that is already out of policy.
             is_ephemeral_containers_update(review) {
                 review.subResource == "ephemeralcontainers"
+            }
+
+            skip_update(review) {
+                is_update(review)
+                not is_ephemeral_containers_update(review)
             }
           - |
             package lib.exempt_container

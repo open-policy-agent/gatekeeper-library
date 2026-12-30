@@ -27,6 +27,12 @@ tests:
         object: samples/psp-capabilities-baseline/update_ephemeral.yaml
         assertions:
           - violations: yes
+      # Whole-pod revalidation on this subresource is intentional: a debug
+      # container cannot be added to a pod that is already out of policy.
+      - name: update-ephemeral-containers-revalidates-pod
+        object: samples/psp-capabilities-baseline/update_ephemeral_revalidates_pod.yaml
+        assertions:
+          - violations: yes
   - name: capabilities-restricted
     template: template.yaml
     constraint: samples/psp-capabilities-restricted/constraint.yaml
@@ -45,5 +51,13 @@ tests:
           - violations: yes
       - name: update
         object: samples/psp-capabilities-restricted/update.yaml
+        assertions:
+          - violations: no
+      - name: update-ephemeral-containers-missing-drop
+        object: samples/psp-capabilities-restricted/update_ephemeral.yaml
+        assertions:
+          - violations: yes
+      - name: update-ephemeral-containers-allowed
+        object: samples/psp-capabilities-restricted/update_ephemeral_allowed.yaml
         assertions:
           - violations: no

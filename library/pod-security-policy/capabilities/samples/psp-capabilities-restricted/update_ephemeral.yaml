@@ -1,0 +1,49 @@
+kind: AdmissionReview
+apiVersion: admission.k8s.io/v1
+request:
+  operation: "UPDATE"
+  kind:
+    group: ""
+    version: v1
+    kind: Pod
+  resource:
+    group: ""
+    version: v1
+    resource: pods
+  subResource: ephemeralcontainers
+  name: opa-ephemeral-update
+  namespace: default
+  object:
+    apiVersion: v1
+    kind: Pod
+    metadata:
+      name: opa-ephemeral-update
+      namespace: default
+    spec:
+      containers:
+      - name: opa
+        image: openpolicyagent/opa:0.9.2
+        securityContext:
+          capabilities:
+            drop: ["ALL"]
+      ephemeralContainers:
+      - name: debugger
+        image: busybox
+        stdin: true
+        tty: true
+        securityContext:
+          capabilities:
+            add: ["NET_BIND_SERVICE"]
+  oldObject:
+    apiVersion: v1
+    kind: Pod
+    metadata:
+      name: opa-ephemeral-update
+      namespace: default
+    spec:
+      containers:
+      - name: opa
+        image: openpolicyagent/opa:0.9.2
+        securityContext:
+          capabilities:
+            drop: ["ALL"]

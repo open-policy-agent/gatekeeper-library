@@ -1,0 +1,46 @@
+kind: AdmissionReview
+apiVersion: admission.k8s.io/v1
+request:
+  operation: "UPDATE"
+  kind:
+    group: ""
+    version: v1
+    kind: Pod
+  resource:
+    group: ""
+    version: v1
+    resource: pods
+  subResource: ephemeralcontainers
+  name: nginx-ephemeral-revalidate
+  namespace: default
+  object:
+    apiVersion: v1
+    kind: Pod
+    metadata:
+      name: nginx-ephemeral-revalidate
+      namespace: default
+    spec:
+      containers:
+      - name: nginx
+        image: nginx
+        securityContext:
+          capabilities:
+            add: ["SYS_ADMIN"]
+      ephemeralContainers:
+      - name: debugger
+        image: busybox
+        stdin: true
+        tty: true
+  oldObject:
+    apiVersion: v1
+    kind: Pod
+    metadata:
+      name: nginx-ephemeral-revalidate
+      namespace: default
+    spec:
+      containers:
+      - name: nginx
+        image: nginx
+        securityContext:
+          capabilities:
+            add: ["SYS_ADMIN"]

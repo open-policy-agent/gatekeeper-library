@@ -3,7 +3,7 @@ name: k8spspallowprivilegeescalationcontainer
 displayName: Allow Privilege Escalation in Container
 createdAt: "2026-10-17T10:10:49Z"
 description: Controls restricting escalation to root privileges. Corresponds to the `allowPrivilegeEscalation` field in a PodSecurityPolicy. For more information, see https://kubernetes.io/docs/concepts/policy/pod-security-policy/#privilege-escalation
-digest: b76484038ff5eb9298842efc063cb93638f925893e75b84c3da2c82ad1cd944d
+digest: 8bd858f986ad758879083db579ba8fc0e4e0c3653eaa7ecaa4a8d15adf18668c
 license: Apache-2.0
 homeURL: https://open-policy-agent.github.io/gatekeeper-library/website/allow-privilege-escalation
 keywords:
